@@ -188,20 +188,16 @@ export async function orderRoutes(fastify: FastifyInstance) {
       }
       // A pickup collected in a zone costs that zone's fee, which replaces the
       // base fee. Everything else, and a campus-to-campus move, is the base fee.
-      // v7 (2026-11-26): the fee is the package size's price plus the pickup
-      // zone's add-on. An order without a size (older app, suggested shop)
-      // uses the base fee in the size's place, which is what it cost before.
+      // The fee is the package size's price (no zone add-on since 2026-12-07).
+      // An order without a size (older app, suggested shop) uses the base fee
+      // in the size's place, which is what it cost before.
       let sizePrice: number | null = null;
       if (input.orderType === "pickup" && input.packageSize) {
         const row = await fastify.prisma.platformConfig.findUnique({ where: { key: sizeConfigKey(input.packageSize) } });
         const fallback = SIZE_INFO.find((x) => x.key === input.packageSize)?.defaultPrice ?? baseDeliveryFee;
         sizePrice = Number(row?.value ?? fallback);
       }
-      const deliveryFee = deliveryFeeFor({
-        sizePrice,
-        baseFee: baseDeliveryFee,
-        zoneAddOn: origin?.zone ? Number(origin.zone.deliveryFee) : 0,
-      });
+      const deliveryFee = deliveryFeeFor({ sizePrice, baseFee: baseDeliveryFee });
 
       // --- The basket, and with it the price -------------------------------
       //

@@ -1,10 +1,12 @@
 /**
- * Package sizes (owner 2026-11-27): three, plain names, no weights or examples.
- * Price = the size's price + the pickup zone's add-on. Prices live in
- * platform_config (`size_price_<key>`); these are only the fallback for an
- * unseeded row.
+ * Package sizes (owner 2026-12-07, Ashesi price list): Small, Medium, Large,
+ * Extra large. The keys are the older names (ripple, wave, swell, tide), kept
+ * so stored orders and cached apps still match; only the labels changed.
+ * Price = the size's price; there is no zone add-on since 2026-12-07. Prices
+ * live in platform_config (`size_price_<key>`); these are only the fallback
+ * for an unseeded row.
  */
-export const PACKAGE_SIZES = ["small", "medium", "large"] as const;
+export const PACKAGE_SIZES = ["ripple", "wave", "swell", "tide"] as const;
 export type PackageSize = (typeof PACKAGE_SIZES)[number];
 
 export interface SizeInfo {
@@ -14,22 +16,21 @@ export interface SizeInfo {
 }
 
 export const SIZE_INFO: readonly SizeInfo[] = [
-  { key: "small", label: "Small", defaultPrice: 50 },
-  { key: "medium", label: "Medium", defaultPrice: 60 },
-  { key: "large", label: "Large", defaultPrice: 70 },
+  { key: "ripple", label: "Small", defaultPrice: 65 },
+  { key: "wave", label: "Medium", defaultPrice: 80 },
+  { key: "swell", label: "Large", defaultPrice: 110 },
+  { key: "tide", label: "Extra large", defaultPrice: 185 },
 ];
 
 /**
- * The four names used before 2026-11-27. An app bundle cached on a phone can
- * still send these, so the API maps them onto the new three rather than
- * refusing the order. Tide (the old 150 tier) has no equivalent and maps to
- * the largest size.
+ * Keys used for a few hours on 2026-11-27 (small / medium / large). An app
+ * bundle cached on a phone can still send them, so the API maps them back
+ * rather than refusing the order. They line up with today's labels.
  */
 export const LEGACY_SIZE_NAMES: Record<string, PackageSize> = {
-  ripple: "small",
-  wave: "medium",
-  swell: "large",
-  tide: "large",
+  small: "ripple",
+  medium: "wave",
+  large: "swell",
 };
 
 export function sizeConfigKey(size: PackageSize): `size_price_${PackageSize}` {
@@ -39,8 +40,9 @@ export function sizeConfigKey(size: PackageSize): `size_price_${PackageSize}` {
 /**
  * The one delivery-fee rule. `sizePrice` is null when the order has no size
  * (an older app, or a suggested-shop order): the base fee stands in, which is
- * what every order cost before sizes existed. The zone add-on is 0 on campus.
+ * what every order cost before sizes existed. No zone pricing since
+ * 2026-12-07: where the parcel is collected does not change the fee.
  */
-export function deliveryFeeFor(args: { sizePrice: number | null; baseFee: number; zoneAddOn: number }): number {
-  return Math.round(((args.sizePrice ?? args.baseFee) + args.zoneAddOn) * 100) / 100;
+export function deliveryFeeFor(args: { sizePrice: number | null; baseFee: number }): number {
+  return Math.round((args.sizePrice ?? args.baseFee) * 100) / 100;
 }

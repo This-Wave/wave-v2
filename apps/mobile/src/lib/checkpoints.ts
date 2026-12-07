@@ -35,16 +35,15 @@ export function useDropoffPoints(universityId: string | undefined) {
 }
 
 /**
- * The delivery fee a pickup from `origin` will be charged: its zone's fee, or
- * the base fee for a campus checkpoint. Display only — the API decides.
+ * The delivery fee a pickup will be charged: the size's price, or the base fee
+ * without one. No zone pricing since 2026-12-07. Display only — the API decides.
  */
-export function pickupFeeFor(origin: Checkpoint | undefined, baseFee: number, sizePrice?: number | null): number {
-  // v7: the size's price (or the base fee without one) plus the zone's add-on.
-  return (sizePrice ?? baseFee) + (origin?.zone ? Number(origin.zone.deliveryFee) : 0);
+export function pickupFeeFor(baseFee: number, sizePrice?: number | null): number {
+  return sizePrice ?? baseFee;
 }
 
 export interface SizePrice {
-  key: "small" | "medium" | "large";
+  key: "ripple" | "wave" | "swell" | "tide";
   label: string;
   price: number;
 }

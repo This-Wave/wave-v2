@@ -52,7 +52,7 @@ async function pickContact(): Promise<{ name: string; phone: string } | null> {
  * the receiver, so the four steps collect the SENDER: who they are (from
  * contacts or typed), where to collect (Accra zone dropdown, building, floor,
  * landmark, how they hand it over, instructions), what it is (size sets the
- * price with the zone add-on) and a review. One job per step (Hick), a
+ * price; no zone pricing since 2026-12-07) and a review. One job per step (Hick), a
  * progress bar (goal-gradient), the button always at the bottom (Fitts).
  */
 export function PickupRequestScreen() {
@@ -103,8 +103,7 @@ export function PickupRequestScreen() {
   const sizes = pricing?.sizes ?? SIZE_INFO.map((x) => ({ key: x.key, label: x.label, price: x.defaultPrice }));
   const sizePrice = sizes.find((x) => x.key === size)?.price ?? null;
   const baseFee = pricing?.baseFee ?? DEFAULT_DELIVERY_FEE_GHS;
-  const fee = pickupFeeFor(from, baseFee, sizePrice);
-  const zoneAddOn = from?.zone ? Number(from.zone.deliveryFee) : 0;
+  const fee = pickupFeeFor(baseFee, sizePrice);
   // What the student pays: the code comes off the delivery fee only. The server
   // prices the order again; this is the preview.
   const payable = promo ? Math.round(fee * (1 - promo.pct / 100) * 100) / 100 : fee;
@@ -271,7 +270,7 @@ export function PickupRequestScreen() {
             <Option
               key={c.id}
               title={c.name}
-              meta={picker === "zone" ? (Number(c.zone?.deliveryFee ?? 0) > 0 ? `+${formatGhs(Number(c.zone?.deliveryFee))}` : "No extra charge") : (c.description ?? undefined)}
+              meta={picker === "zone" ? undefined : (c.description ?? undefined)}
               selected={(picker === "zone" ? from?.id : to?.id) === c.id}
               onPress={() => {
                 if (picker === "zone") setFromId(c.id);
@@ -361,14 +360,14 @@ export function PickupRequestScreen() {
                       onPress={() => setSize(x.key)}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: on }}
-                      accessibilityLabel={`${x.label}, ${formatGhs(x.price + zoneAddOn)}`}
+                      accessibilityLabel={`${x.label}, ${formatGhs(x.price)}`}
                       className={`flex-1 rounded-card border-2 p-4 ${on ? "border-ink bg-wash" : "border-line bg-surface"}`}
                     >
                       <View className="mb-3">
                         <SizeBadge size={x.key} selected={on} />
                       </View>
                       <Text className="font-sans-bold text-subheading text-ink">{x.label}</Text>
-                      <Text className="font-display text-heading-sm text-ink">{formatGhsCompact(x.price + zoneAddOn)}</Text>
+                      <Text className="font-display text-heading-sm text-ink">{formatGhsCompact(x.price)}</Text>
                     </Pressable>
                   );
                 })}
@@ -469,7 +468,7 @@ export function PickupRequestScreen() {
                         <View className="flex-1">
                           <Text className="font-sans-bold text-ui text-ink">{x.label}</Text>
                         </View>
-                        <Text className="font-sans-bold text-ui text-ink">{formatGhs(x.price + zoneAddOn)}</Text>
+                        <Text className="font-sans-bold text-ui text-ink">{formatGhs(x.price)}</Text>
                       </Pressable>
                     );
                   })}
