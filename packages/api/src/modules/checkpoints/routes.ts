@@ -24,7 +24,7 @@ export async function universityRoutes(fastify: FastifyInstance) {
     });
   });
 
-  /** Public prices: each package size and the base fee. Zone add-ons come with /zones. */
+  /** Public prices: each package size and the base fee. Zones carry no price. */
   fastify.get("/pricing", async (_request, reply) => {
     const rows = await fastify.prisma.platformConfig.findMany({
       where: { key: { in: ["delivery_fee_base", ...SIZE_INFO.map((x) => sizeConfigKey(x.key))] } },
