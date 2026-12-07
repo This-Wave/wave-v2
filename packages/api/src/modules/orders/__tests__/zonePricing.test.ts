@@ -11,8 +11,9 @@ import { orderRoutes } from "../routes";
 import { buildTestApp } from "../../../test/harness";
 
 /**
- * Accra is priced by zone (2026-09-30): a pickup collected in a zone costs that
- * zone's fee instead of the base fee, and a delivery can only end on campus.
+ * Pickups are collected from Accra zones and delivered to campus. Since
+ * 2026-12-07 the zone does not change the price: the fee is the package size's
+ * price, or the base fee without a size.
  */
 const STUDENT = { id: "student-1", role: "student" as Role };
 const ZONE_POINT = "44444444-4444-4444-4444-444444444444";
@@ -77,19 +78,19 @@ async function pickup(
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("POST /orders — Accra zone pricing", () => {
-  // v7 (2026-11-26): fee = size price (or the base fee without a size) + the zone's add-on.
-  test("without a size: base fee plus the zone add-on", async () => {
+describe("POST /orders — Accra pickup pricing", () => {
+  // Fee = size price, or the base fee without a size. A zone's stored fee is ignored.
+  test("without a size: the base fee, whatever the zone's stored fee", async () => {
     const { res, created } = await pickup(ZONE_POINT, CAMPUS, [
       { id: ZONE_POINT, zone: zone("30.00") },
       { id: CAMPUS, zone: null },
     ]);
     expect(res.statusCode).toBe(201);
-    expect(created.deliveryFee).toBe(80);
-    expect(created.totalAmount).toBe(80);
+    expect(created.deliveryFee).toBe(50);
+    expect(created.totalAmount).toBe(50);
   });
 
-  test("with a size: that size's price plus the zone add-on", async () => {
+  test("with a size: that size's price, no zone add-on", async () => {
     const { res, created } = await pickup(
       ZONE_POINT,
       CAMPUS,
@@ -100,7 +101,7 @@ describe("POST /orders — Accra zone pricing", () => {
       { packageSize: "swell", senderName: "Auntie Esi", senderPhone: "0245550101" },
     );
     expect(res.statusCode).toBe(201);
-    expect(created.deliveryFee).toBe(85);
+    expect(created.deliveryFee).toBe(75);
     expect(created.senderPhone).toBe("+233245550101");
     expect(created.packageSize).toBe("swell");
   });
@@ -129,7 +130,7 @@ describe("POST /orders — Accra zone pricing", () => {
       ],
       { packageSize: "tide" },
     );
-    expect(created.deliveryFee).toBe(160);
+    expect(created.deliveryFee).toBe(185);
   });
 
   test("an unknown size is refused", async () => {
@@ -173,10 +174,10 @@ describe("POST /orders — first-order code", () => {
   test("HELLOHILL takes 25% off the delivery fee and is kept on the order", async () => {
     const { res, created } = await pickup(ZONE_POINT, CAMPUS, points, { packageSize: "swell", promoCode: "hellohill" });
     expect(res.statusCode).toBe(201);
-    expect(created.deliveryFee).toBe(85);
+    expect(created.deliveryFee).toBe(75);
     expect(created.discountApplied).toBe(25);
     expect(created.promoCode).toBe("HELLOHILL");
-    expect(created.totalAmount).toBe(63.75);
+    expect(created.totalAmount).toBe(56.25);
   });
 
   test("a wrong code is refused before any order is made", async () => {

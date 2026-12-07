@@ -305,9 +305,8 @@ model Zone {
   code        String   @unique
   name        String
   city        String   @default("Accra")
-  /// The whole delivery fee for a pickup collected in this zone, in GHS. It
-  /// replaces the base fee rather than adding to it; surcharge and loyalty
-  /// discount then apply to it exactly as they do to the base fee.
+  /// Unused since 2026-12-07 (no zone pricing; the fee is the package size's
+  /// price). Kept at 0 so old rows and clients stay valid.
   deliveryFee Decimal  @map("delivery_fee") @db.Decimal(10, 2)
   sortOrder   Int      @default(0) @map("sort_order")
   isActive    Boolean  @default(true) @map("is_active")

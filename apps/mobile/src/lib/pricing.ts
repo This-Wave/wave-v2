@@ -44,7 +44,7 @@ export function estimateOrderTotal(input: {
    * Guessing locally would quote a total the server then disagreed with.
    */
   rewardReady: boolean;
-  /** A zone pickup's fee; the base fee when omitted. */
+  /** A pickup's fee (its size's price); the base fee when omitted. */
   deliveryFee?: number;
 }) {
   const deliveryFee = input.deliveryFee ?? DEFAULT_DELIVERY_FEE_GHS;

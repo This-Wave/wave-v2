@@ -38,7 +38,7 @@ import {
   openShopMenu,
   openWaveCalendar,
 } from "../../../lib/desktopNavigate";
-import { DEFAULT_DELIVERY_FEE_GHS } from "@wave/shared";
+import { DEFAULT_DELIVERY_FEE_GHS, SIZE_INFO } from "@wave/shared";
 import { orderProgress, statusPill } from "../orderPresenters";
 import type { Order, Shop } from "../../../types";
 
@@ -169,7 +169,7 @@ function ShopsHomeWeb() {
         ) : (
           <Gutter className="mb-10">
             <Text className="mb-4 font-sans text-body text-muted">
-              From {formatGhsCompact(DEFAULT_DELIVERY_FEE_GHS)}, priced by the Accra zone we collect from
+              From {formatGhsCompact(SIZE_INFO[0].defaultPrice)}, priced by package size
               {checkpointCount ? ` · ${checkpointCount} drop-off ${checkpointCount === 1 ? "point" : "points"} on campus` : ""}.
             </Text>
             <Button

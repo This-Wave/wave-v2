@@ -8,7 +8,6 @@ import { Button } from "../../../components/ui/Button";
 import { FetchErrorBanner } from "../../../components/FetchErrorBanner";
 import { FeatureFlags } from "../../../components/FeatureFlags";
 import { ServiceSwitches } from "../../../components/ServiceSwitches";
-import { ZoneFees } from "../../../components/ZoneFees";
 
 interface ConfigRow {
   key: string;
@@ -29,17 +28,17 @@ const GROUPS: { title: string; keys: { key: string; label: string; suffix?: stri
         key: "delivery_fee_base",
         label: "Base delivery fee",
         suffix: "GH₵",
-        hint: "Used when an order has no package size (older app, suggested shop). A zone add-on is added on top.",
+        hint: "Used when an order has no package size (older app, suggested shop).",
       },
     ],
   },
   {
     title: "Package sizes",
     keys: [
-      { key: "size_price_ripple", label: "Ripple", suffix: "GH₵", hint: "Price before the zone add-on." },
-      { key: "size_price_wave", label: "Wave", suffix: "GH₵", hint: "Price before the zone add-on." },
-      { key: "size_price_swell", label: "Swell", suffix: "GH₵", hint: "Price before the zone add-on." },
-      { key: "size_price_tide", label: "Tide", suffix: "GH₵", hint: "Price before the zone add-on." },
+      { key: "size_price_ripple", label: "Small", suffix: "GH₵", hint: "The delivery fee for this size." },
+      { key: "size_price_wave", label: "Medium", suffix: "GH₵", hint: "The delivery fee for this size." },
+      { key: "size_price_swell", label: "Large", suffix: "GH₵", hint: "The delivery fee for this size." },
+      { key: "size_price_tide", label: "Extra large", suffix: "GH₵", hint: "The delivery fee for this size." },
     ],
   },
   {
@@ -168,10 +167,10 @@ export default function ConfigPage() {
 
   const other = rows?.filter((r) => !KNOWN_KEYS.includes(r.key)) ?? [];
   const SIZES = [
-    { key: "size_price_ripple", name: "Ripple" },
-    { key: "size_price_wave", name: "Wave" },
-    { key: "size_price_swell", name: "Swell" },
-    { key: "size_price_tide", name: "Tide" },
+    { key: "size_price_ripple", name: "Small" },
+    { key: "size_price_wave", name: "Medium" },
+    { key: "size_price_swell", name: "Large" },
+    { key: "size_price_tide", name: "Extra large" },
   ];
   const input = (key: string, prefix?: string, suffix?: string) => (
     <div className="flex h-10 w-[130px] items-center gap-1 rounded-control border-2 border-line bg-surface px-3 focus-within:border-ink">
@@ -251,7 +250,6 @@ export default function ConfigPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 text-[12px] text-muted">Before the pickup zone add-on.</p>
             </section>
 
             <section>
@@ -296,10 +294,6 @@ export default function ConfigPage() {
           </aside>
         </div>
       )}
-
-      <div className="mt-8">
-        <ZoneFees />
-      </div>
 
       <div className="mt-8">
         <FeatureFlags />
