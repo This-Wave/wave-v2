@@ -85,7 +85,19 @@ const GROUPS: { title: string; keys: { key: string; label: string; suffix?: stri
 // no surcharge or lead time. Rows may still exist in the table; keep them off
 // the page so nobody edits a setting that does nothing.
 const RETIRED_KEYS = ["special_order_surcharge_pct", "special_order_lead_hours"];
-const KNOWN_KEYS = [...GROUPS.flatMap((g) => g.keys.map((k) => k.key)), ...RETIRED_KEYS];
+// Standard / Priority settings (2026-12-09), drawn in their own sections below.
+const DELIVERY_KEYS = [
+  "uno_pickup_ripple",
+  "uno_pickup_wave",
+  "uno_pickup_swell",
+  "uno_pickup_tide",
+  "handling_cost_per_order",
+  "target_margin_pct",
+  "standard_days_mask",
+  "standard_cutoff_hour",
+];
+const KNOWN_KEYS = [...GROUPS.flatMap((g) => g.keys.map((k) => k.key)), ...RETIRED_KEYS, ...DELIVERY_KEYS];
+const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function ConfigPage() {
   const { accessToken, can } = useAdminAuth();
@@ -167,11 +179,14 @@ export default function ConfigPage() {
 
   const other = rows?.filter((r) => !KNOWN_KEYS.includes(r.key)) ?? [];
   const SIZES = [
-    { key: "size_price_ripple", name: "Small" },
-    { key: "size_price_wave", name: "Medium" },
-    { key: "size_price_swell", name: "Large" },
-    { key: "size_price_tide", name: "Extra large" },
+    { key: "size_price_ripple", uno: "uno_pickup_ripple", name: "Small", nick: "Pouch" },
+    { key: "size_price_wave", uno: "uno_pickup_wave", name: "Medium", nick: "Cute Box" },
+    { key: "size_price_swell", uno: "uno_pickup_swell", name: "Large", nick: "Biggy" },
+    { key: "size_price_tide", uno: "uno_pickup_tide", name: "Extra large", nick: "Large Box" },
   ];
+  const mask = Number(draft.standard_days_mask ?? 18) || 0;
+  const toggleDay = (d: number) =>
+    setDraft((cur) => ({ ...cur, standard_days_mask: String(mask ^ (1 << d)) }));
   const input = (key: string, prefix?: string, suffix?: string) => (
     <div className="flex h-10 w-[130px] items-center gap-1 rounded-control border-2 border-line bg-surface px-3 focus-within:border-ink">
       {prefix ? <span className="text-[13px] text-muted">{prefix}</span> : null}
@@ -237,18 +252,62 @@ export default function ConfigPage() {
                   <thead>
                     <tr className="border-b border-border text-[12.5px] font-bold text-ink">
                       <th className="h-10 px-4">Size</th>
-                      <th className="h-10 px-4">Price</th>
+                      <th className="h-10 px-4">Standard price</th>
+                      <th className="h-10 px-4">Uno pickup</th>
                     </tr>
                   </thead>
                   <tbody>
                     {SIZES.map((sz) => (
                       <tr key={sz.key} className="border-b border-border/70 last:border-b-0">
-                        <td className="h-14 px-4 font-bold text-ink">{sz.name}</td>
+                        <td className="h-14 px-4">
+                          <span className="font-bold text-ink">{sz.name}</span>
+                          <span className="ml-2 text-[12.5px] text-muted">{sz.nick}</span>
+                        </td>
                         <td className="px-4">{input(sz.key, "GH₵")}</td>
+                        <td className="px-4">{input(sz.uno, "GH₵")}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+              <p className="mt-2 text-[12px] text-muted">
+                Uno HQ to campus is not a setting: record each shipment&apos;s invoice on Shipments.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="mb-3 text-[15px] font-bold text-ink">Standard schedule</h2>
+              <div className="rounded-card border border-border bg-surface px-4">
+                {row(
+                  "Standard days",
+                  <div className="flex gap-1.5" role="group" aria-label="Standard days">
+                    {WEEK.map((w, d) => {
+                      const on = (mask & (1 << d)) !== 0;
+                      return (
+                        <button
+                          key={w}
+                          type="button"
+                          disabled={!canEdit}
+                          aria-pressed={on}
+                          onClick={() => toggleDay(d)}
+                          className={`h-9 w-11 rounded-control border-2 text-[12.5px] font-bold ${on ? "border-ink bg-ink text-[#fdfcf8]" : "border-line bg-surface text-ink"}`}
+                        >
+                          {w}
+                        </button>
+                      );
+                    })}
+                  </div>,
+                  "Every other day is Priority",
+                )}
+                {row("Ordering closes", input("standard_cutoff_hour", undefined, ":00"), "Hour (24h) on the day before a run")}
+              </div>
+            </section>
+
+            <section>
+              <h2 className="mb-3 text-[15px] font-bold text-ink">Costs and margin</h2>
+              <div className="rounded-card border border-border bg-surface px-4">
+                {row("Handling per order", input("handling_cost_per_order", "GH₵"), "Packing, bags, staff time")}
+                {row("Target margin", input("target_margin_pct", undefined, "%"), "Quotes below cost plus this need an override")}
               </div>
             </section>
 
@@ -285,10 +344,11 @@ export default function ConfigPage() {
               <ServiceSwitches />
             </section>
             <section>
-              <h2 className="mb-3 text-[15px] font-bold text-ink">Schedule</h2>
+              <h2 className="mb-3 text-[15px] font-bold text-ink">What students see</h2>
               <div className="rounded-card border border-border bg-surface px-4">
-                {row("Delivery days", <span className="text-[14px] font-bold text-ink">Every day</span>)}
-                {row("Order cutoff", <span className="text-[14px] font-bold text-ink">12 noon</span>)}
+                {row("Standard", <span className="text-[14px] font-bold text-ink">{WEEK.filter((_, d) => mask & (1 << d)).join(", ") || "None"}</span>, "Fixed size prices")}
+                {row("Priority", <span className="text-[14px] font-bold text-ink">{WEEK.filter((_, d) => !(mask & (1 << d))).join(", ") || "None"}</span>, "Quoted per order")}
+                {row("Standard closes", <span className="text-[14px] font-bold text-ink">{draft.standard_cutoff_hour ?? "18"}:00 the day before</span>)}
               </div>
             </section>
           </aside>
