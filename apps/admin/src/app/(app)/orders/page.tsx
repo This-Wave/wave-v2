@@ -9,6 +9,8 @@ import { useAdminAuth } from "../../../providers/AdminAuthProvider";
 import { apiFetch } from "../../../lib/api";
 import { FetchErrorBanner } from "../../../components/FetchErrorBanner";
 import { FOCUS_RING } from "../../../components/ui/Field";
+import { openOrdersPdf } from "../../../lib/ordersPdf";
+import { sizeLabel } from "../../../lib/orderFormat";
 
 const CHIPS = [
   { value: "", label: "All" },
@@ -25,7 +27,7 @@ function downloadCsv(rows: OrderRow[]) {
   const head = ["order", "student", "phone", "from", "to", "size", "status", "rider", "amount", "created"];
   const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = rows.map((o) =>
-    [orderRef(o.id), o.student?.fullName, o.student?.phone, o.originCheckpoint?.name ?? o.shop?.name, o.checkpoint?.name, o.packageSize, o.status, o.rider?.fullName, o.totalAmount, o.createdAt]
+    [orderRef(o.id), o.student?.fullName, o.student?.phone, o.originCheckpoint?.name ?? o.shop?.name, o.checkpoint?.name, sizeLabel(o.packageSize), o.status, o.rider?.fullName, o.totalAmount, o.createdAt]
       .map(cell)
       .join(","),
   );
@@ -63,6 +65,15 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<OrderRow[] | null>(null);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  function select(ids: string[], on: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      return next;
+    });
+  }
 
   const load = useCallback(() => {
     if (!accessToken) return;
@@ -107,6 +118,25 @@ export default function OrdersPage() {
         title="Orders"
         subtitle={`Every delivery${profile?.campus ? ` at ${profile.campus.name}` : ""} · ${total} total`}
         action={
+          <div className="flex items-center gap-2">
+          {selected.size > 0 ? (
+            <button
+              type="button"
+              onClick={() => setSelected(new Set())}
+              className={`min-h-10 rounded-control px-3 text-[13px] font-bold text-muted hover:text-ink ${FOCUS_RING}`}
+            >
+              Clear
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => openOrdersPdf(selected.size > 0 ? [...selected] : shown.map((o) => o.id))}
+            disabled={shown.length === 0 && selected.size === 0}
+            title={selected.size > 0 ? "A PDF of the orders you ticked" : "A PDF of the orders on screen; tick rows to choose"}
+            className={`min-h-10 rounded-control border-2 border-b-4 border-line bg-surface px-4 text-[13px] font-bold uppercase tracking-wider text-ink disabled:opacity-50 ${FOCUS_RING}`}
+          >
+            {selected.size > 0 ? `Export PDF (${selected.size})` : "Export PDF"}
+          </button>
           <button
             type="button"
             onClick={() => downloadCsv(shown)}
@@ -115,6 +145,7 @@ export default function OrdersPage() {
           >
             Export CSV
           </button>
+          </div>
         }
       />
 
@@ -149,7 +180,7 @@ export default function OrdersPage() {
       ) : shown.length === 0 ? (
         <p className="rounded-card border border-border bg-surface p-5 text-[14px] text-muted">No orders match.</p>
       ) : (
-        <OrdersTable orders={shown} />
+        <OrdersTable orders={shown} selected={selected} onSelect={select} />
       )}
 
       {total > PAGE_SIZE ? (
