@@ -93,7 +93,7 @@ export function StudentOrdersWeb() {
           <View className="flex-1 items-center justify-center" style={{ gap: 12 }}>
             <Illustration name="pillow" width={240} height={170} />
             <Text className="font-display text-heading text-ink">No orders yet</Text>
-            <Button label="Send a package" full={false} onPress={() => navigation.navigate("PickupRequest")} />
+            <Button label="Place an order" full={false} onPress={() => navigation.navigate("PickupRequest")} />
           </View>
         ) : null}
       </View>

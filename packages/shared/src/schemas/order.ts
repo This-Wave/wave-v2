@@ -158,7 +158,8 @@ export const createOrderSchema = z
     message: "Collection and drop-off cannot be the same checkpoint",
     path: ["originCheckpointId"],
   });
-export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+/// What a client sends: fields with a default (deliveryCategory) may be left out.
+export type CreateOrderInput = z.input<typeof createOrderSchema>;
 
 /**
  * What the rider paid, per line, at a shop that has no catalogue.

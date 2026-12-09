@@ -36,7 +36,7 @@ const MENUS: Record<AppRole, { subtitle: string; footer: string; items: NavItem[
     items: [
       { label: "Home", tab: "Home", Icon: HomeIcon },
       { label: "Orders", tab: "Orders", Icon: ListIcon },
-      { label: "Send a package", tab: "Send", Icon: PlusIcon },
+      { label: "Order", tab: "Send", Icon: PlusIcon },
       { label: "You", tab: "Profile", Icon: UserIcon },
     ],
   },

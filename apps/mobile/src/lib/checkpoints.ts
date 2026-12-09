@@ -46,6 +46,17 @@ export interface SizePrice {
   key: "ripple" | "wave" | "swell" | "tide";
   label: string;
   price: number;
+  /** Since 2026-12-09: the box's nickname, outside size and weight limit. */
+  nickname?: string;
+  dims?: string;
+  maxKg?: number;
+}
+
+/** Standard days (fixed prices) and the cut-off; every other day is Priority. */
+export interface DeliverySchedule {
+  standardDays: number[];
+  cutoffHour: number;
+  priorityDays: number[];
 }
 
 /** Package sizes and their prices (GET /pricing). */
@@ -53,7 +64,7 @@ export function usePricing() {
   return useQuery({
     queryKey: ["pricing"],
     queryFn: async () => {
-      const { data } = await api.get<{ baseFee: number; sizes: SizePrice[] }>("/pricing");
+      const { data } = await api.get<{ baseFee: number; sizes: SizePrice[]; schedule?: DeliverySchedule }>("/pricing");
       return data;
     },
     staleTime: 5 * 60_000,

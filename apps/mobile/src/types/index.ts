@@ -169,7 +169,18 @@ export interface Order {
   senderName?: string | null;
   senderPhone?: string | null;
   pickupNotes?: string | null;
-  packageSize?: "ripple" | "wave" | "swell" | "tide" | null;
+  packageSize?: "ripple" | "wave" | "swell" | "tide" | "bulky" | null;
+  /** Standard / Priority (2026-12-09). A Priority or bulky order is priced by
+   * quote: `quoteStatus` is set and nothing can be paid until it is accepted. */
+  deliveryCategory?: "standard" | "priority";
+  quoteStatus?: "requested" | "quoted" | "accepted" | "declined" | "expired" | null;
+  quoteAmount?: string | null;
+  quoteNote?: string | null;
+  quoteExpiresAt?: string | null;
+  /** "shein": the student bought it and shipped it to our Accra address. */
+  merchant?: string | null;
+  externalRef?: string | null;
+  externalTracking?: string | null;
   itemPrice: string | null;
   deliveryFee: string;
   discountApplied: string;
