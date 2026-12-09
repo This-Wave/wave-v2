@@ -13,6 +13,7 @@ import { localPhone, parseNotes, sizeLabel } from "../../../lib/orderFormat";
  * "Save as PDF" there gives the file. Outside the (app) layout so the sidebar
  * never prints. No prices or payment references (owner, 2026-12-09): the
  * sheet goes to riders and partners, so it carries what to move, not money.
+ * The only phone number is the sender's (owner, 2026-12-09).
  */
 
 interface PrintOrder {
@@ -126,7 +127,7 @@ function OrderSheet({ order: o, last }: { order: PrintOrder; last: boolean }) {
   const from = pickup
     ? [o.senderName, localPhone(o.senderPhone)].filter(Boolean).join(" · ") || "—"
     : (o.shop?.name ?? "—");
-  const to = [o.student?.fullName, localPhone(o.student?.phone)].filter(Boolean).join(" · ") || "—";
+  const to = o.student?.fullName || "—";
   const details: [string, string | null | undefined][] = [
     ["Size", sizeLabel(o.packageSize)],
     ["Description", o.itemDescription],
@@ -135,7 +136,7 @@ function OrderSheet({ order: o, last }: { order: PrintOrder; last: boolean }) {
     ["Handover", notes.handover],
     ["Instructions", notes.instructions],
     ["Student ID", o.student?.studentId],
-    ["Rider", o.rider ? [o.rider.fullName, localPhone(o.rider.phone)].filter(Boolean).join(" · ") : null],
+    ["Rider", o.rider?.fullName],
     ["Delivery day", new Date(o.scheduledDate).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })],
   ];
 
