@@ -29,7 +29,7 @@ const DECKS: Record<SelfServeProfileRole, Card[]> = {
   student: [
     {
       title: "Wave runs on a schedule",
-      body: "Wave delivers every day. Order by noon for the same day; after noon it goes tomorrow.",
+      body: "Wave collects every day. Your parcel reaches campus within 24 to 48 hours.",
     },
     {
       title: "Ask for anything",

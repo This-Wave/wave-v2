@@ -264,7 +264,7 @@ function WaveCalendarPanel({ onClose }: { onClose: () => void }) {
       }
     >
       <Text className="mb-4 font-sans text-body text-muted">
-        Every day. Order by noon for the same day.
+        We collect every day. Delivery takes 24 to 48 hours.
       </Text>
       <Calendar
         month={month}
