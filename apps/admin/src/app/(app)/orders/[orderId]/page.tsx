@@ -10,6 +10,8 @@ import { useAdminAuth } from "../../../../providers/AdminAuthProvider";
 import { apiFetch, errorMessage } from "../../../../lib/api";
 import { RefundOrderModal, canRefund } from "../../../../components/RefundOrderModal";
 import { RequestRefundModal } from "../../../../components/RequestRefundModal";
+import { formatGhs, localPhone, parseNotes, sizeLabel } from "../../../../lib/orderFormat";
+import { openOrdersPdf } from "../../../../lib/ordersPdf";
 
 interface OrderDetail {
   id: string;
@@ -43,11 +45,6 @@ interface OrderDetail {
     createdAt: string;
     changer: { fullName: string } | null;
   }[];
-}
-
-
-function formatGhs(amount: number): string {
-  return `GH₵${amount.toFixed(2)}`;
 }
 
 export default function OrderDetailPage() {
@@ -113,7 +110,7 @@ export default function OrderDetailPage() {
     ["Landmark", notes.landmark],
     ["Handover", notes.handover],
     ["Instructions", notes.instructions],
-    ["Size", order.packageSize ? `${order.packageSize[0]!.toUpperCase()}${order.packageSize.slice(1)}` : null],
+    ["Size", sizeLabel(order.packageSize)],
     ["Description", order.itemDescription],
     ["Total", formatGhs(Number(order.totalAmount))],
     ["Delivery fee", formatGhs(Number(order.deliveryFee))],
@@ -134,7 +131,16 @@ export default function OrderDetailPage() {
             {[order.orderType === "pickup" ? "Pickup" : "Shop order", order.paidAt ? `paid${paidWith ? ` by ${paidWith}` : ""}` : "not paid", new Date(order.createdAt).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })].join(" · ")}
           </p>
         </div>
-        <OrderStatusPill status={order.status} />
+        <div className="flex items-center gap-3">
+          <OrderStatusPill status={order.status} />
+          <button
+            type="button"
+            onClick={() => openOrdersPdf([order.id])}
+            className="min-h-10 rounded-control border-2 border-b-4 border-line bg-surface px-4 text-[13px] font-bold uppercase tracking-wider text-ink active:border-b-2"
+          >
+            Export PDF
+          </button>
+        </div>
       </div>
 
       {openRequest ? (
@@ -300,23 +306,6 @@ function RoutePins({ fromLabel, from, fromSub, toLabel, to, toSub }: { fromLabel
   );
 }
 
-/** Split the Send flow's " · "-joined pickup notes back into rows. */
-function parseNotes(notes?: string | null) {
-  const out = { building: null as string | null, landmark: null as string | null, handover: null as string | null, instructions: null as string | null };
-  if (!notes) return out;
-  const rest: string[] = [];
-  notes.split(" · ").map((p) => p.trim()).filter(Boolean).forEach((p, i) => {
-    const m = /^(Landmark|Handover):\s*(.*)$/i.exec(p);
-    if (m) {
-      if (m[1]!.toLowerCase() === "landmark") out.landmark = m[2] || null;
-      else out.handover = m[2] || null;
-    } else if (i === 0) out.building = p;
-    else rest.push(p);
-  });
-  out.instructions = rest.join(" · ") || null;
-  return out;
-}
-
 /** "Mark delivered without code": a reason is required and kept in the log. */
 function ForceDeliverModal({ orderId, accessToken, onClose, onDone }: { orderId: string; accessToken: string; onClose: () => void; onDone: () => void }) {
   const [reason, setReason] = useState("");
@@ -356,12 +345,4 @@ function ForceDeliverModal({ orderId, accessToken, onClose, onDone }: { orderId:
       </div>
     </div>
   );
-}
-
-/** "+233245550101" → "024 555 0101". */
-function localPhone(phone?: string | null): string | null {
-  if (!phone) return null;
-  const d = phone.replace(/\D/g, "");
-  const local = d.startsWith("233") ? `0${d.slice(3)}` : d;
-  return local.length === 10 ? `${local.slice(0, 3)} ${local.slice(3, 6)} ${local.slice(6)}` : phone;
 }
