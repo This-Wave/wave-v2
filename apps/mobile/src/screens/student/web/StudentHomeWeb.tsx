@@ -95,7 +95,7 @@ function ShopsHomeWeb() {
         <Gutter className="flex-row items-end justify-between pb-8 pt-8">
           <View className="flex-1 pr-6">
             <Text className="font-display text-heading text-ink">
-              {buyForMeLaunched ? "Browse shops" : "Send a package"}
+              {buyForMeLaunched ? "Browse shops" : "Place an order"}
             </Text>
             <Text className="mt-1 font-sans text-ui text-muted">
               {buyForMeLaunched

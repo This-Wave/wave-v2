@@ -127,7 +127,7 @@ export async function sweepCutoffReminders(ctx: Ctx): Promise<{ sent: number }> 
       profileIds: [profile.id],
       payload: {
         title: "Ordering closes in 2 hours",
-        body: "Get your order in before noon and it rides on this Wave.",
+        body: "Get your order in by 6pm and it rides on tomorrow's Standard run.",
         data: { kind: "cutoff_reminder" },
       },
     });

@@ -81,7 +81,7 @@ function OrderHistoryMobile() {
               Your first one shows up here.
             </Text>
             <View className="self-stretch">
-              <Button label="Send a package" onPress={() => navigation.navigate("PickupRequest")} />
+              <Button label="Place an order" onPress={() => navigation.navigate("PickupRequest")} />
             </View>
           </Gutter>
         ) : (

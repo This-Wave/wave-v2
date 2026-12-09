@@ -44,6 +44,29 @@ export function useCancelOrder() {
   });
 }
 
+/** Accept a Priority price: it becomes the order's total, then the student pays. */
+export function useAcceptQuote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (orderId: string) => {
+      const { data } = await api.post<{ order: { id: string; totalAmount: string } }>(`/orders/${orderId}/quote/accept`);
+      return data.order;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
+  });
+}
+
+/** Turn a Priority price down: nothing was charged, so the order just closes. */
+export function useDeclineQuote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (orderId: string) => {
+      await api.post(`/orders/${orderId}/quote/decline`);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
+  });
+}
+
 export function useOrder(orderId: string | undefined, options?: { poll?: boolean }) {
   return useQuery({
     queryKey: ["orders", orderId],

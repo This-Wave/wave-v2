@@ -1,4 +1,5 @@
 import { hubRoutes } from "./modules/hub/routes";
+import { deliveryAdminRoutes, deliveryStudentRoutes } from "./modules/delivery/routes";
 import { companyListRoutes } from "./modules/companyList/routes";
 import { companyRoutes } from "./modules/companies/routes";
 import { dispatchRoutes } from "./modules/dispatch/routes";
@@ -112,6 +113,8 @@ export function buildApp(): FastifyInstance {
   app.register(growthRoutes, { prefix: "/v1" });
   app.register(adminGrowthRoutes, { prefix: "/v1/admin" });
   app.register(hubRoutes, { prefix: "/v1/admin" });
+  app.register(deliveryStudentRoutes, { prefix: "/v1/orders" });
+  app.register(deliveryAdminRoutes, { prefix: "/v1/admin" });
 
   setupSentryFastify(app);
 

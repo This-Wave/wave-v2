@@ -15,7 +15,8 @@ import {
 } from "../../components/v6";
 import { CodeTicket, RouteLine, Tracker } from "../../components/v7/Signature";
 import { PhoneIcon } from "../../components/icons";
-import { useConfirmReceipt, useDeliveryPin } from "../../lib/orders";
+import { useAcceptQuote, useConfirmReceipt, useDeclineQuote, useDeliveryPin } from "../../lib/orders";
+import { formatGhs } from "../../lib/pricing";
 import { colors } from "../../theme/tokens";
 import { useCancelOrder, useOrder } from "../../lib/orders";
 import { resetStudentTabs } from "../../lib/navigationFlows";
@@ -37,6 +38,9 @@ export function OrderTrackingScreen() {
   const cancelOrder = useCancelOrder();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [needsSupport, setNeedsSupport] = useState(false);
+  const acceptQuote = useAcceptQuote();
+  const declineQuote = useDeclineQuote();
+  const [quoteError, setQuoteError] = useState<string | null>(null);
 
   const { data: pin } = useDeliveryPin(order?.status === "at_checkpoint" && !order.companyId ? params.orderId : undefined);
   // Wave packs and delivers this one (company mode): the student shows the
@@ -79,6 +83,8 @@ export function OrderTrackingScreen() {
   }
 
   const arrived = order?.status === "at_checkpoint";
+  // A Priority or bulky order before its price is accepted: nothing to track yet.
+  const awaitingQuote = !!order?.quoteStatus && order.quoteStatus !== "accepted";
   const steps = order ? trackerSteps(order) : [];
 
   return (
@@ -87,7 +93,32 @@ export function OrderTrackingScreen() {
 
       <ScreenBody bottomInset={16}>
         <Gutter>
-          {arrived && !packedByWave ? (
+          {order?.quoteStatus && order.quoteStatus !== "accepted" && order.status !== "cancelled" ? (
+            <QuotePanel
+              status={order.quoteStatus}
+              amount={order.quoteAmount ? Number(order.quoteAmount) : null}
+              note={order.quoteNote ?? null}
+              expiresAt={order.quoteExpiresAt ?? null}
+              day={order.scheduledDate}
+              error={quoteError}
+              accepting={acceptQuote.isPending}
+              declining={declineQuote.isPending}
+              onAccept={() => {
+                setQuoteError(null);
+                acceptQuote.mutate(params.orderId, {
+                  onSuccess: (o) => navigation.replace("Payment", { orderId: o.id, totalAmount: Number(o.totalAmount) }),
+                  onError: (e) => setQuoteError(apiErrorMessage(e, "Couldn't accept that price. Try again.")),
+                });
+              }}
+              onDecline={() => {
+                setQuoteError(null);
+                declineQuote.mutate(params.orderId, {
+                  onSuccess: () => showToast("Order closed. Nothing was charged."),
+                  onError: (e) => setQuoteError(apiErrorMessage(e, "Couldn't decline. Try again.")),
+                });
+              }}
+            />
+          ) : arrived && !packedByWave ? (
             // v7 canvas "It's here.": the code is the whole screen's job now.
             <View className="mb-6 items-center">
               <Text accessibilityRole="header" className="mt-2 text-center font-display text-heading text-ink">
@@ -119,7 +150,7 @@ export function OrderTrackingScreen() {
             </View>
           )}
 
-          {order && !(arrived && !packedByWave) ? (
+          {order && !(arrived && !packedByWave) && !(awaitingQuote && order.quoteStatus === "quoted") ? (
             <View className="mb-5 rounded-card border border-hairline bg-surface p-4">
               <RouteLine
                 fromLabel={order.orderType === "pickup" ? "From" : "Buying at"}
@@ -135,9 +166,9 @@ export function OrderTrackingScreen() {
             </View>
           ) : null}
 
-          {order ? <Tracker steps={steps} /> : null}
+          {order && !awaitingQuote ? <Tracker steps={steps} /> : null}
 
-          {packedByWave ? (
+          {awaitingQuote ? null : packedByWave ? (
             <Text className="mt-5 font-sans text-body text-muted">
               Order number <Text className="font-sans-bold text-ink">{shortOrderRef(params.orderId)}</Text>
             </Text>
@@ -165,7 +196,7 @@ export function OrderTrackingScreen() {
             </View>
           ) : null}
 
-          {canCancel ? (
+          {canCancel && order?.quoteStatus !== "quoted" ? (
             <View className="mt-2">
               <Button
                 label="Cancel this order"
@@ -255,4 +286,58 @@ function arrivalLine(iso: string | undefined, status: string): string {
   const today = new Date();
   if (d.toDateString() === today.toDateString()) return "Arrives today";
   return `Arrives ${d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "short" })}`;
+}
+
+/**
+ * A Priority (or bulky) order before it has a price (canvas v8 "Priority"):
+ * "Getting you a price", then the price with Accept and pay / No thanks.
+ */
+function QuotePanel(props: {
+  status: string;
+  amount: number | null;
+  note: string | null;
+  expiresAt: string | null;
+  day: string;
+  error: string | null;
+  accepting: boolean;
+  declining: boolean;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
+  const day = new Date(props.day).toLocaleDateString([], { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
+  if (props.status === "requested") {
+    return (
+      <View className="mb-6">
+        <Text accessibilityRole="header" className="mt-1 font-display text-heading text-ink">Getting you a price</Text>
+        <Text className="mt-2 font-sans text-ui text-muted">Priority for {day}. We'll message you when it's ready. Nothing to pay yet.</Text>
+      </View>
+    );
+  }
+  if (props.status === "quoted" && props.amount != null) {
+    const until = props.expiresAt ? new Date(props.expiresAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : null;
+    return (
+      <View className="mb-6">
+        <Text accessibilityRole="header" className="mt-1 font-display text-heading text-ink">Your price</Text>
+        <View className="mt-4 rounded-card border border-hairline bg-surface p-5">
+          <Text className="font-sans text-meta text-muted">Priority · {day}</Text>
+          <Text className="mt-1 font-display text-ink" style={{ fontSize: 40, lineHeight: 46 }}>{formatGhs(props.amount)}</Text>
+          {props.note ? <Text className="mt-2 font-sans text-body text-ink">{props.note}</Text> : null}
+          {until ? <Text className="mt-2 font-sans text-meta text-muted">Good until {until}</Text> : null}
+        </View>
+        {props.error ? <Text className="mt-3 font-sans text-body text-danger">{props.error}</Text> : null}
+        <View className="mt-4" style={{ gap: 8 }}>
+          <Button label={`Accept and pay ${formatGhs(props.amount)}`} loading={props.accepting} onPress={props.onAccept} />
+          <Button label="No thanks" variant="quiet" loading={props.declining} onPress={props.onDecline} />
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View className="mb-6">
+      <Text accessibilityRole="header" className="mt-1 font-display text-heading text-ink">
+        {props.status === "expired" ? "This price expired" : "Order closed"}
+      </Text>
+      <Text className="mt-2 font-sans text-ui text-muted">Nothing was charged. Place a new order when you're ready.</Text>
+    </View>
+  );
 }
