@@ -1,6 +1,6 @@
 import {
-  CUTOFF_HOUR,
   RUN_DAYS,
+  runCutoff,
   DEFAULT_DELIVERY_FEE_GHS,
   DEFAULT_LOYALTY_DISCOUNT_PCT,
   DEFAULT_SPECIAL_ORDER_LEAD_HOURS,
@@ -19,6 +19,7 @@ export {
   upcomingRunDays,
   deliveryDayOf,
   msUntilCutoff,
+  runCutoff,
 } from "@wave/shared";
 
 // Display-only helpers mirroring the server's pricing rules in
@@ -122,10 +123,8 @@ export function classifyMonth(
     date.setHours(0, 0, 0, 0);
 
     if (RUN_DAYS.includes(date.getDay())) {
-      // A Wave day is open until noon on the day itself.
-      const cutoff = new Date(date);
-      cutoff.setHours(CUTOFF_HOUR, 0, 0, 0);
-      return { date, kind: cutoff.getTime() > now.getTime() ? "standard" : "disabled" };
+      // A Standard run is open until CUTOFF_HOUR the evening before.
+      return { date, kind: runCutoff(date).getTime() > now.getTime() ? "standard" : "disabled" };
     }
 
     // A rush order needs a full day's notice, measured to the START of the

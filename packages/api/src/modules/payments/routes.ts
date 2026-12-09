@@ -109,6 +109,17 @@ export async function paymentRoutes(fastify: FastifyInstance) {
     if (order.paidAt) {
       return reply.code(409).send({ error: "This order has already been paid" });
     }
+    // A Priority or bulky order has no price until the student accepts a quote
+    // (owner rule 1: never charge the Standard price for it automatically).
+    if (order.quoteStatus && order.quoteStatus !== "accepted") {
+      return reply.code(409).send({
+        error: order.quoteStatus === "quoted" ? "Accept the price first." : "We're still pricing this order. You'll get a message when it's ready.",
+        code: "quote_pending",
+      });
+    }
+    if (Number(order.totalAmount) <= 0) {
+      return reply.code(409).send({ error: "This order has no price yet." });
+    }
     // An order made before a pause but not yet paid for is still new business:
     // paying for it now is what would put a rider on the road.
     const paused = await pausedFor(fastify, order.universityId, order.orderType);

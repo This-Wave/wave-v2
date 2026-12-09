@@ -102,6 +102,12 @@ export const PERMISSIONS = [
   "growth.read",
   /** Send SMS and push messages to students from the admin Messages page. Owner only. */
   "messages.send",
+  /** Standard shipments: create runs, assign orders, record Uno's invoice, allocate it. */
+  "shipments.manage",
+  /** Price Priority and bulky orders and send the quote to the student. */
+  "quotes.manage",
+  /** Approve a price that misses the cost-plus-margin floor; the reason is logged. */
+  "finance.override",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -110,7 +116,7 @@ const ALL: readonly Permission[] = PERMISSIONS;
 
 export const ROLE_PERMISSIONS: Readonly<Record<StaffRole, readonly Permission[]>> = {
   owner: ALL,
-  accountant: ["ops.read", "payments.read", "payments.sweep", "config.write", "refunds.approve"],
+  accountant: ["ops.read", "payments.read", "payments.sweep", "config.write", "refunds.approve", "shipments.manage", "quotes.manage", "finance.override"],
   claims_officer: ["ops.read", "pii.read", "payments.read", "refunds.issue", "refunds.approve", "orders.force_deliver"],
   logistics_head: [
     "ops.read",
@@ -121,6 +127,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<StaffRole, readonly Permission[]>
     "orders.force_deliver",
     "companies.manage",
     "hub.manage",
+    "shipments.manage",
+    "quotes.manage",
   ],
   support: [
     "ops.read",

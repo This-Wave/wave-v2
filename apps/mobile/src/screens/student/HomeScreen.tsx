@@ -164,7 +164,7 @@ function HomeScreenMobile() {
             <QuickTiles
               actions={[
                 {
-                  label: "Send",
+                  label: "Order",
                   icon: <PlusIcon size={22} color={colors.onLime} strokeWidth={2.2} />,
                   disabled: !!paused?.paused,
                   onPress: () => navigation.navigate("PickupRequest", waveDate),
@@ -276,7 +276,7 @@ function HomeScreenMobile() {
                 </Text>
                 <View className="self-stretch">
                   <Button
-                    label="Send a package"
+                    label="Place an order"
                     icon={<PlusIcon size={18} color={colors.onLime} strokeWidth={2.2} />}
                     disabled={!!paused?.paused}
                     onPress={() => navigation.navigate("PickupRequest", waveDate)}

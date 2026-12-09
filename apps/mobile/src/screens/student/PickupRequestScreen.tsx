@@ -10,13 +10,15 @@ import { ActionBar, Button, Field, Gutter, PhoneField, Screen, ScreenBody, Sheet
 import { CalendarIcon, CheckIcon, GiftIcon, ChevronDownIcon, ChevronRightIcon, PinDotIcon, UserIcon } from "../../components/icons";
 import { RouteLine } from "../../components/v7/Signature";
 import { colors } from "../../theme/tokens";
-import { pickupFeeFor, useCheckpoints, usePricing } from "../../lib/checkpoints";
+import { pickupFeeFor, useCheckpoints, usePricing, type SizePrice } from "../../lib/checkpoints";
 import { checkPromoCode, useCreateOrder, useMyOrders } from "../../lib/orders";
 import { PromoBox } from "../../components/v7/PromoBox";
 import { SizeBadge } from "../../components/v7/SizeBadge";
 import { useLayout } from "../../hooks/useLayout";
 import { useIsGuest, useViewerUniversityId } from "../../store/authStore";
 import {
+  BULKY_SIZE,
+  DEFAULT_SCHEDULE,
   DEFAULT_DELIVERY_FEE_GHS,
   DEFAULT_FIRST_ORDER_PROMO_PCT,
   FIRST_ORDER_PROMO_CODE,
@@ -24,14 +26,21 @@ import {
   WAREHOUSE_ZONE_CODE,
   normalizeGhanaLocalDigits,
   normalizePromoCode,
+  upcomingPriorityDays,
+  upcomingStandardRuns,
+  type DeliveryCategory,
   type PackageSize,
 } from "@wave/shared";
-import { deliveryDayFor, formatFullDay, formatGhs, formatGhsCompact, isStandardRunDay, toApiDate, upcomingRunDays } from "../../lib/pricing";
+import { deliveryDayFor, formatFullDay, formatGhs, formatGhsCompact, isStandardRunDay, toApiDate } from "../../lib/pricing";
 import { Rise } from "../../components/v7/Illustration";
 
 type Route = RouteProp<StudentStackParamList, "PickupRequest">;
 type Step = 0 | 1 | 2 | 3;
 const HANDOVER = ["Meet outside", "At the door", "Leave with security"] as const;
+type Kind = "accra" | "shein";
+type SizeChoice = PackageSize | typeof BULKY_SIZE;
+/** The shared schedule helpers count in UTC days; the app's calendar is local. */
+const localDay = (d: Date) => new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 
 /** Phonebook picker: the web Contact Picker API (Android Chrome). Absent on iPhone Safari. */
 type ContactsNav = Navigator & { contacts?: { select: (props: string[], opts?: { multiple?: boolean }) => Promise<{ name?: string[]; tel?: string[] }[]> } };
@@ -84,7 +93,17 @@ export function PickupRequestScreen() {
   const [landmark, setLandmark] = useState("");
   const [handover, setHandover] = useState<(typeof HANDOVER)[number]>("Meet outside");
   const [instructions, setInstructions] = useState("");
-  const [size, setSize] = useState<PackageSize | null>(null);
+  const [size, setSize] = useState<SizeChoice | null>(null);
+  // What they're ordering (owner, 2026-12-09): a parcel someone in Accra hands
+  // over, or a SHEIN order they shipped to our Accra address (they buy, we carry).
+  const [kind, setKind] = useState<Kind>("accra");
+  const [sheinRef, setSheinRef] = useState("");
+  const [sheinTracking, setSheinTracking] = useState("");
+  // Standard: fixed price, Standard days only. Priority: any other day, priced
+  // by quote, so nothing is charged until the student accepts it.
+  const [category, setCategory] = useState<DeliveryCategory>(() =>
+    params?.scheduledDate && !isStandardRunDay(new Date(params.scheduledDate)) ? "priority" : "standard",
+  );
   const [description, setDescription] = useState(params?.description ?? "");
   const [dayIndex, setDayIndex] = useState(0);
   const [promo, setPromo] = useState<{ code: string; pct: number } | null>(
@@ -93,23 +112,38 @@ export function PickupRequestScreen() {
   const [promoError, setPromoError] = useState<string | null>(null);
   const [promoBusy, setPromoBusy] = useState(false);
 
+  const schedule = pricing?.schedule ?? DEFAULT_SCHEDULE;
+  const days = useMemo(
+    () =>
+      (category === "standard" ? upcomingStandardRuns(new Date(), 4, schedule) : upcomingPriorityDays(new Date(), 6, schedule)).map(localDay),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [category, schedule.standardDays.join(","), schedule.cutoffHour],
+  );
+  // A day picked on Home only holds if it fits the category chosen here.
   const chosenDate = params?.scheduledDate ? new Date(params.scheduledDate) : null;
-  const days = useMemo(() => upcomingRunDays(new Date(), 4), []);
-  const scheduled = chosenDate ?? days[dayIndex];
-  const isSpecialOrder = params?.isSpecialOrder ?? (scheduled ? !isStandardRunDay(scheduled) : false);
+  const chosenFits = !!chosenDate && days.some((d) => toApiDate(d) === toApiDate(chosenDate));
+  const scheduled = chosenFits ? chosenDate : days[Math.min(dayIndex, days.length - 1)];
+  const isSpecialOrder = false;
   const zonePoints = (checkpoints ?? []).filter((c) => c.zone);
+  const warehouse = zonePoints.find((c) => c.zone?.code === WAREHOUSE_ZONE_CODE);
   const campusPoints = (checkpoints ?? []).filter((c) => !c.zone);
-  const from = zonePoints.find((c) => c.id === fromId) ?? zonePoints[0];
+  const from = kind === "shein" ? warehouse : (zonePoints.find((c) => c.id === fromId) ?? zonePoints[0]);
   const to = campusPoints.find((c) => c.id === toId) ?? campusPoints[0];
   // The sender drops the parcel at the warehouse: no address questions to ask.
   const atWarehouse = from?.zone?.code === WAREHOUSE_ZONE_CODE;
-  const sizes = pricing?.sizes ?? SIZE_INFO.map((x) => ({ key: x.key, label: x.label, price: x.defaultPrice }));
+  const sizes = (pricing?.sizes ?? SIZE_INFO.map((x): SizePrice => ({ key: x.key, label: x.label, price: x.defaultPrice }))).map((x) => {
+    const info = SIZE_INFO.find((i) => i.key === x.key);
+    return { ...x, nickname: x.nickname ?? info?.nickname, dims: x.dims ?? info?.dims, maxKg: x.maxKg ?? info?.maxKg };
+  });
+  const needsQuote = category === "priority" || size === BULKY_SIZE;
   const sizePrice = sizes.find((x) => x.key === size)?.price ?? null;
+  const sizeName = size === BULKY_SIZE ? "Bulky" : sizes.find((x) => x.key === size)?.label;
   const baseFee = pricing?.baseFee ?? DEFAULT_DELIVERY_FEE_GHS;
   const fee = pickupFeeFor(baseFee, sizePrice);
   // What the student pays: the code comes off the delivery fee only. The server
   // prices the order again; this is the preview.
   const payable = promo ? Math.round(fee * (1 - promo.pct / 100) * 100) / 100 : fee;
+  const priceText = needsQuote ? "Priced for you" : formatGhs(payable);
 
   async function applyPromo(raw: string) {
     setPromoError(null);
@@ -143,13 +177,18 @@ export function PickupRequestScreen() {
     />
   );
 
-  const senderOk = senderName.trim().length >= 2 && senderPhone.replace(/\D/g, "").length >= 9;
+  const senderOk =
+    kind === "shein"
+      ? !!warehouse && sheinRef.trim().length >= 4
+      : senderName.trim().length >= 2 && senderPhone.replace(/\D/g, "").length >= 9;
   const pickupOk = !!from && !!to;
   const itemOk = !!size && description.trim().length >= 3 && !!scheduled;
   const canNext = [senderOk, pickupOk, itemOk, senderOk && pickupOk && itemOk][step];
 
   const pickupNotes = (
-    atWarehouse
+    kind === "shein"
+      ? [`SHEIN order ${sheinRef.trim()}`, sheinTracking.trim() ? `Tracking ${sheinTracking.trim()}` : "", instructions.trim()]
+      : atWarehouse
       ? ["Sender drops it at the Wave warehouse", instructions.trim()]
       : [
           [building.trim(), floor.trim() ? `floor ${floor.trim()}` : ""].filter(Boolean).join(", "),
@@ -175,16 +214,21 @@ export function PickupRequestScreen() {
         originCheckpointId: from.id,
         checkpointId: to.id,
         itemDescription: description.trim(),
-        senderName: senderName.trim(),
-        senderPhone: `0${senderPhone}`,
+        ...(kind === "shein"
+          ? { merchant: "shein" as const, externalRef: sheinRef.trim(), externalTracking: sheinTracking.trim() || undefined }
+          : { senderName: senderName.trim(), senderPhone: `0${senderPhone}` }),
         pickupNotes: pickupNotes || undefined,
         packageSize: size,
-        promoCode: promo?.code,
+        deliveryCategory: category,
+        promoCode: needsQuote ? undefined : promo?.code,
         deliveryDay: deliveryDayFor(scheduled, isSpecialOrder),
         scheduledDate: toApiDate(scheduled),
         isSpecialOrder,
       });
-      navigation.replace("Payment", { orderId: order.id, totalAmount: Number(order.totalAmount) });
+      // A quoted order has nothing to pay yet: the order page shows "Getting
+      // you a price", then the price to accept.
+      if (needsQuote) navigation.replace("OrderTracking", { orderId: order.id });
+      else navigation.replace("Payment", { orderId: order.id, totalAmount: Number(order.totalAmount) });
     } catch (err) {
       const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error;
       if (promo && msg && /code/i.test(msg)) {
@@ -196,11 +240,136 @@ export function PickupRequestScreen() {
     }
   }
 
-  const titles = ["Who's sending it?", "Where do we collect?", "How big is it?", "Review"];
+  const titles = [
+    kind === "shein" ? "Your SHEIN order" : "Who's sending it?",
+    kind === "shein" ? "Where you collect" : "Where do we collect?",
+    "How big is it?",
+    "Review",
+  ];
   const back = () => (step === 0 ? navigation.goBack() : setStep((s) => (s - 1) as Step));
   const next = () => (step === 3 ? void pay() : setStep((s) => (s + 1) as Step));
 
-  const senderBlock = (
+  const kindBlock = (
+    <View className="flex-row" style={{ gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel="What are you ordering?">
+      {(
+        [
+          { key: "accra", title: "From someone in Accra", body: "They hand it over" },
+          { key: "shein", title: "A SHEIN order", body: "Shipped to our Accra address" },
+        ] as const
+      ).map((k) => {
+        const on = kind === k.key;
+        return (
+          <Pressable
+            key={k.key}
+            onPress={() => setKind(k.key)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            className={`flex-1 rounded-card border-2 p-3.5 ${on ? "border-ink bg-wash" : "border-line bg-surface"}`}
+          >
+            <Text className="font-sans-bold text-body text-ink">{k.title}</Text>
+            <Text className="mt-0.5 font-sans text-meta text-muted">{k.body}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  const sheinBlock = (
+    <View style={{ gap: 16 }}>
+      <View className="rounded-card border border-hairline bg-surface p-4" style={{ gap: 6 }}>
+        <Text className="font-sans text-meta text-muted">Ship your SHEIN order to</Text>
+        <Text className="font-sans-bold text-ui text-ink" selectable>Your name, c/o Ride the Wave</Text>
+        <Text className="font-sans text-body text-ink" selectable>
+          {warehouse?.description ?? warehouse?.name ?? "Our Accra address loads here"}
+        </Text>
+        <Text className="font-sans text-meta text-muted">Use your own phone number at SHEIN checkout.</Text>
+      </View>
+      <Field label="SHEIN order number" value={sheinRef} onChangeText={(t) => setSheinRef(t.slice(0, 40))} placeholder="GSH1234567890" maxLength={40} />
+      <Field label="Tracking number (optional)" value={sheinTracking} onChangeText={setSheinTracking} placeholder="When SHEIN sends it" maxLength={60} />
+    </View>
+  );
+  const categoryBlock = (
+    <View className="flex-row" style={{ gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel="Delivery">
+      {(
+        [
+          { key: "standard", title: "Standard", body: "Mon and Thu · fixed price" },
+          { key: "priority", title: "Priority", body: "Other days · we quote" },
+        ] as const
+      ).map((c) => {
+        const on = category === c.key;
+        return (
+          <Pressable
+            key={c.key}
+            onPress={() => {
+              setCategory(c.key);
+              setDayIndex(0);
+            }}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            className={`flex-1 rounded-card border-2 p-3.5 ${on ? "border-ink bg-wash" : "border-line bg-surface"}`}
+          >
+            <Text className="font-sans-bold text-body text-ink">{c.title}</Text>
+            <Text className="mt-0.5 font-sans text-meta text-muted">{c.body}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  const sizeList = (
+    <View style={{ gap: 8 }} accessibilityRole="radiogroup">
+      {sizes.map((x) => {
+        const on = size === x.key;
+        return (
+          <Pressable
+            key={x.key}
+            onPress={() => setSize(x.key)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            accessibilityLabel={`${x.label}, ${x.nickname ?? ""}, ${x.dims ?? ""}, up to ${x.maxKg ?? ""} kilograms${category === "standard" ? `, ${formatGhs(x.price)}` : ""}`}
+            className={`flex-row items-center gap-3 rounded-card border-2 px-4 py-3 ${on ? "border-ink bg-wash" : "border-line bg-surface"}`}
+          >
+            <SizeBadge size={x.key} selected={on} />
+            <View className="flex-1">
+              <Text className="font-sans-bold text-ui text-ink">
+                {x.label}
+                {x.nickname ? <Text className="font-sans text-body text-muted">  {x.nickname}</Text> : null}
+              </Text>
+              {x.dims ? <Text className="font-sans text-meta text-muted">{x.dims} · up to {x.maxKg} kg</Text> : null}
+            </View>
+            {category === "standard" ? <Text className="font-sans-bold text-ui text-ink">{formatGhs(x.price)}</Text> : null}
+          </Pressable>
+        );
+      })}
+      <Pressable
+        onPress={() => setSize(BULKY_SIZE)}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: size === BULKY_SIZE }}
+        className={`flex-row items-center gap-3 rounded-card border-2 px-4 py-3 ${size === BULKY_SIZE ? "border-ink bg-wash" : "border-line bg-surface"}`}
+      >
+        <View className="flex-1">
+          <Text className="font-sans-bold text-ui text-ink">Bigger or heavier</Text>
+          <Text className="font-sans text-meta text-muted">Over 20 kg or a large box</Text>
+        </View>
+        <Text className="font-sans-bold text-body text-ink">We quote</Text>
+      </Pressable>
+    </View>
+  );
+  const dayRow = (
+    <PickerRow
+      icon={<CalendarIcon size={18} color={colors.ink} strokeWidth={1.9} />}
+      label={category === "standard" ? "Standard run" : "Priority day"}
+      value={scheduled ? formatFullDay(scheduled) : undefined}
+      placeholder="Choose a day"
+      onPress={() => setPicker("day")}
+    />
+  );
+  const quoteNote = needsQuote ? (
+    <View className="rounded-card bg-wash p-4">
+      <Text className="font-sans-bold text-body text-ink">We'll send you a price</Text>
+      <Text className="font-sans text-meta text-ink-700">Nothing to pay until you accept it. Subject to availability.</Text>
+    </View>
+  ) : null;
+
+  const senderFields = (
               <View style={{ gap: 16 }}>
                 {contactsSupported() ? (
                   <Button
@@ -224,7 +393,24 @@ export function PickupRequestScreen() {
                 </View>
               </View>
   );
-  const collectBlock = (
+  const senderBlock = (
+    <View style={{ gap: 16 }}>
+      {kindBlock}
+      {kind === "shein" ? sheinBlock : senderFields}
+    </View>
+  );
+  const collectBlock = kind === "shein" ? (
+    <View style={{ gap: 16 }}>
+      <Text className="font-sans text-body text-muted">We collect it from our Accra address when SHEIN delivers, and bring it to campus.</Text>
+      <PickerRow
+        icon={<PinDotIcon size={18} color={colors.ink} strokeWidth={1.9} />}
+        label="You collect at"
+        value={to?.name}
+        placeholder="Choose a pickup point"
+        onPress={() => setPicker("to")}
+      />
+    </View>
+  ) : (
               <View style={{ gap: 16 }}>
                 <View>
                   <Text className="mb-2 font-sans-bold text-body text-ink">Pickup area in Accra</Text>
@@ -304,7 +490,7 @@ export function PickupRequestScreen() {
           ))}
         </View>
       </Sheet>
-      <Sheet visible={picker === "day"} onClose={() => setPicker(null)} title="Which day?">
+      <Sheet visible={picker === "day"} onClose={() => setPicker(null)} title={category === "standard" ? "Standard runs" : "Priority days"}>
         <View style={{ gap: 4 }}>
           {days.map((d, i) => (
             <Option key={i} title={formatFullDay(d)} selected={dayIndex === i} onPress={() => { setDayIndex(i); setPicker(null); }} />
@@ -336,8 +522,15 @@ export function PickupRequestScreen() {
         <ScreenBody bottomInset={48}>
           <View style={{ paddingHorizontal: 48, paddingTop: 40, gap: 28, maxWidth: 880 }}>
             <Text accessibilityRole="header" className="font-display text-ink" style={{ fontSize: 48, lineHeight: 54 }}>
-              Send a package
+              New order
             </Text>
+            {kindBlock}
+            {kind === "shein" ? (
+              <View style={{ gap: 14 }}>
+                <Text className="font-sans-bold text-subheading text-ink">Your SHEIN order</Text>
+                {sheinBlock}
+              </View>
+            ) : (
             <View style={{ gap: 14 }}>
               <Text className="font-sans-bold text-subheading text-ink">Who's sending it?</Text>
               <View className="flex-row" style={{ gap: 12 }}>
@@ -368,41 +561,17 @@ export function PickupRequestScreen() {
                 </View>
               ) : null}
             </View>
+            )}
             <View style={{ gap: 14 }}>
-              <Text className="font-sans-bold text-subheading text-ink">Where do we collect?</Text>
+              <Text className="font-sans-bold text-subheading text-ink">{kind === "shein" ? "Where you collect" : "Where do we collect?"}</Text>
               {collectBlock}
             </View>
             <View style={{ gap: 14 }}>
               <Text className="font-sans-bold text-subheading text-ink">What is it?</Text>
-              <View className="flex-row" style={{ gap: 12 }} accessibilityRole="radiogroup">
-                {sizes.map((x) => {
-                  const on = size === x.key;
-                  return (
-                    <Pressable
-                      key={x.key}
-                      onPress={() => setSize(x.key)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: on }}
-                      accessibilityLabel={`${x.label}, ${formatGhs(x.price)}`}
-                      className={`flex-1 rounded-card border-2 p-4 ${on ? "border-ink bg-wash" : "border-line bg-surface"}`}
-                    >
-                      <View className="mb-3">
-                        <SizeBadge size={x.key} selected={on} />
-                      </View>
-                      <Text className="font-sans-bold text-subheading text-ink">{x.label}</Text>
-                      <Text className="font-display text-heading-sm text-ink">{formatGhsCompact(x.price)}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-              <Field label="Description" value={description} onChangeText={setDescription} placeholder="A blue backpack" maxLength={200} />
-              <PickerRow
-                icon={<CalendarIcon size={18} color={colors.ink} strokeWidth={1.9} />}
-                label="Arrives on"
-                value={scheduled ? formatFullDay(scheduled) : undefined}
-                placeholder="Choose a day"
-                onPress={chosenDate ? undefined : () => setPicker("day")}
-              />
+              {categoryBlock}
+              {sizeList}
+              <Field label="Description" value={description} onChangeText={setDescription} placeholder={kind === "shein" ? "Two dresses and shoes" : "A blue backpack"} maxLength={200} />
+              {dayRow}
             </View>
           </View>
         </ScreenBody>
@@ -413,8 +582,8 @@ export function PickupRequestScreen() {
             <View className="rounded-card border border-hairline bg-surface p-4">
               <RouteLine
                 fromLabel={`Pickup · ${from?.name ?? ""}`}
-                from={senderName.trim() || "Who's sending it?"}
-                fromSub={senderPhone ? `0${senderPhone}` : null}
+                from={kind === "shein" ? (sheinRef.trim() ? `SHEIN ${sheinRef.trim()}` : "Your SHEIN order") : senderName.trim() || "Who's sending it?"}
+                fromSub={kind === "shein" ? null : senderPhone ? `0${senderPhone}` : null}
                 toLabel="You, at"
                 to={to?.name ?? "your pickup point"}
                 toSub={scheduled ? formatFullDay(scheduled) : null}
@@ -424,16 +593,17 @@ export function PickupRequestScreen() {
               <Text className="font-sans-bold text-body text-ink">Only you can collect</Text>
               <Text className="font-sans text-meta text-ink-700">Your code comes after you pay.</Text>
             </View>
-            {promoBox}
+            {quoteNote}
+            {needsQuote ? null : promoBox}
           </View>
           <View style={{ gap: 12 }}>
             {error ? <Text className="font-sans text-body text-danger">{error}</Text> : null}
             <View className="flex-row items-end justify-between">
-              <Text className="font-sans text-ui text-muted">{size ? `${sizes.find((x) => x.key === size)?.label} size` : "Total"}</Text>
-              <Text className="font-display text-heading-sm text-ink">{formatGhs(payable)}</Text>
+              <Text className="font-sans text-ui text-muted">{size ? `${sizeName} size` : "Total"}</Text>
+              <Text className="font-display text-heading-sm text-ink">{priceText}</Text>
             </View>
             <Button
-              label={isGuest ? `Continue · ${formatGhs(payable)}` : `Pay ${formatGhs(payable)}`}
+              label={needsQuote ? "Ask for a price" : isGuest ? `Continue · ${formatGhs(payable)}` : `Pay ${formatGhs(payable)}`}
               onPress={() => void pay()}
               loading={createOrder.isPending}
               disabled={!(senderOk && pickupOk && itemOk)}
@@ -448,7 +618,7 @@ export function PickupRequestScreen() {
 
   return (
     <Screen narrow>
-      <TopBar title={step === 3 ? "Review" : "Send a package"} onBack={back} />
+      <TopBar title={step === 3 ? "Review" : "New order"} onBack={back} />
       <View className="mx-gutter h-1.5 overflow-hidden rounded-pill bg-hairline" accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 4, now: step + 1 }}>
         <View className="h-1.5 rounded-pill bg-lime" style={{ width: `${((step + 1) / 4) * 100}%` }} />
       </View>
@@ -476,34 +646,11 @@ export function PickupRequestScreen() {
           {step === 2 ? (
             <Rise key="s2" delay={60}>
               <View style={{ gap: 12 }}>
-                <View style={{ gap: 8 }} accessibilityRole="radiogroup">
-                  {sizes.map((x) => {
-                    const on = size === x.key;
-                    return (
-                      <Pressable
-                        key={x.key}
-                        onPress={() => setSize(x.key)}
-                        accessibilityRole="radio"
-                        accessibilityState={{ checked: on }}
-                        className={`flex-row items-center gap-3 rounded-card border-2 px-4 py-3.5 ${on ? "border-ink bg-wash" : "border-line bg-surface"}`}
-                      >
-                        <SizeBadge size={x.key} selected={on} />
-                        <View className="flex-1">
-                          <Text className="font-sans-bold text-ui text-ink">{x.label}</Text>
-                        </View>
-                        <Text className="font-sans-bold text-ui text-ink">{formatGhs(x.price)}</Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-                <Field label="What is it?" value={description} onChangeText={setDescription} placeholder="A blue backpack" maxLength={200} />
-                <PickerRow
-                  icon={<CalendarIcon size={18} color={colors.ink} strokeWidth={1.9} />}
-                  label="Arrives on"
-                  value={scheduled ? formatFullDay(scheduled) : undefined}
-                  placeholder="Choose a day"
-                  onPress={chosenDate ? undefined : () => setPicker("day")}
-                />
+                {categoryBlock}
+                {sizeList}
+                <Field label="What is it?" value={description} onChangeText={setDescription} placeholder={kind === "shein" ? "Two dresses and shoes" : "A blue backpack"} maxLength={200} />
+                {dayRow}
+                {quoteNote}
               </View>
             </Rise>
           ) : null}
@@ -521,8 +668,8 @@ export function PickupRequestScreen() {
                 >
                   <RouteLine
                     fromLabel={`Pickup · ${from?.name ?? ""}`}
-                    from={senderName.trim()}
-                    fromSub={pickupNotes.split(" · ")[0] || null}
+                    from={kind === "shein" ? `SHEIN ${sheinRef.trim()}` : senderName.trim()}
+                    fromSub={pickupNotes.split(" · ")[kind === "shein" ? 1 : 0] || null}
                     toLabel="You, at"
                     to={to?.name ?? "your pickup point"}
                     toSub={scheduled ? formatFullDay(scheduled) : null}
@@ -531,7 +678,7 @@ export function PickupRequestScreen() {
                 <View className="flex-row items-center justify-between rounded-card border border-hairline bg-surface p-4">
                   <View className="flex-1">
                     <Text className="font-sans-bold text-body text-ink">
-                      {sizes.find((x) => x.key === size)?.label} size
+                      {sizeName} size · {category === "standard" ? "Standard" : "Priority"}
                     </Text>
                     <Text className="font-sans text-meta text-muted" numberOfLines={1}>{description.trim()}</Text>
                   </View>
@@ -544,7 +691,8 @@ export function PickupRequestScreen() {
                     <Text className="font-sans text-meta text-ink-700">Your 6-digit code comes after you pay.</Text>
                   </View>
                 </View>
-                {promoBox}
+                {quoteNote}
+                {needsQuote ? null : promoBox}
                 <Text className="font-sans text-meta text-muted">We can't carry cash, alcohol, medication, weapons or anything illegal.</Text>
               </View>
             </Rise>
@@ -557,16 +705,18 @@ export function PickupRequestScreen() {
         {step === 3 ? (
           <View className="mb-3 flex-row items-baseline justify-between">
             <Text className="font-sans text-ui text-muted">Total</Text>
-            <Text className="font-display text-heading-sm text-ink">{formatGhs(payable)}</Text>
+            <Text className="font-display text-heading-sm text-ink">{priceText}</Text>
           </View>
         ) : null}
         <Button
           label={
             step === 3
-              ? isGuest
-                ? `Continue · ${formatGhs(payable)}`
-                : `Pay ${formatGhs(payable)}`
-              : step === 2 && size
+              ? needsQuote
+                ? "Ask for a price"
+                : isGuest
+                  ? `Continue · ${formatGhs(payable)}`
+                  : `Pay ${formatGhs(payable)}`
+              : step === 2 && size && !needsQuote
                 ? `Next · ${formatGhsCompact(fee)}`
                 : "Next"
           }

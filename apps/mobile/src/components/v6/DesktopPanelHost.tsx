@@ -14,7 +14,6 @@ import { buildOrderLedger } from "../../lib/ledger";
 import { useAuthStore } from "../../store/authStore";
 import { useWave } from "../../lib/wave";
 import { classifyMonth, formatFullDay, formatGhs, isStandardRunDay } from "../../lib/pricing";
-import { DEFAULT_SPECIAL_ORDER_SURCHARGE_PCT } from "@wave/shared";
 import {
   currentStepIndex,
   orderSteps,
@@ -264,7 +263,7 @@ function WaveCalendarPanel({ onClose }: { onClose: () => void }) {
       }
     >
       <Text className="mb-4 font-sans text-body text-muted">
-        We collect every day. Delivery takes 24 to 48 hours.
+        Standard runs Monday and Thursday. Other days are Priority, priced for you.
       </Text>
       <Calendar
         month={month}
@@ -280,8 +279,8 @@ function WaveCalendarPanel({ onClose }: { onClose: () => void }) {
           <Text className="font-sans-bold text-body text-ink">{formatFullDay(selected)}</Text>
           <Text className="mt-1 font-sans text-body text-muted">
             {isRush
-              ? `Rush — ${DEFAULT_SPECIAL_ORDER_SURCHARGE_PCT}% more on the fee.`
-              : "Order by noon that day."}
+              ? "Priority. We'll send you a price to accept."
+              : "Standard. Order by 6pm the day before."}
           </Text>
         </View>
       ) : null}
