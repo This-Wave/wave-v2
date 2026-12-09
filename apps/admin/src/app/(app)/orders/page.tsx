@@ -22,12 +22,12 @@ const CHIPS = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
-/** The rows on screen as a CSV file, for a quick hand-off or a spreadsheet. */
+/** The rows on screen as a CSV file, for a quick hand-off or a spreadsheet. No prices (owner, 2026-12-09). */
 function downloadCsv(rows: OrderRow[]) {
-  const head = ["order", "student", "phone", "from", "to", "size", "status", "rider", "amount", "created"];
+  const head = ["order", "student", "phone", "from", "to", "size", "status", "rider", "created"];
   const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = rows.map((o) =>
-    [orderRef(o.id), o.student?.fullName, o.student?.phone, o.originCheckpoint?.name ?? o.shop?.name, o.checkpoint?.name, sizeLabel(o.packageSize), o.status, o.rider?.fullName, o.totalAmount, o.createdAt]
+    [orderRef(o.id), o.student?.fullName, o.student?.phone, o.originCheckpoint?.name ?? o.shop?.name, o.checkpoint?.name, sizeLabel(o.packageSize), o.status, o.rider?.fullName, o.createdAt]
       .map(cell)
       .join(","),
   );

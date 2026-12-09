@@ -5,24 +5,21 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAdminAuth } from "../../../providers/AdminAuthProvider";
 import { apiFetch } from "../../../lib/api";
-import { formatGhs, localPhone, parseNotes, sizeLabel } from "../../../lib/orderFormat";
+import { localPhone, parseNotes, sizeLabel } from "../../../lib/orderFormat";
 
 /**
  * Orders as a printable sheet, one order per page, opened by "Export PDF" on
  * the orders list and on an order. It opens the print dialog once loaded;
  * "Save as PDF" there gives the file. Outside the (app) layout so the sidebar
- * never prints.
+ * never prints. No prices or payment references (owner, 2026-12-09): the
+ * sheet goes to riders and partners, so it carries what to move, not money.
  */
 
 interface PrintOrder {
   id: string;
   status: string;
   orderType: string;
-  totalAmount: string;
-  deliveryFee: string;
-  itemPrice: string | null;
   paidAt: string | null;
-  paystackRef: string | null;
   scheduledDate: string;
   itemDescription: string;
   senderName?: string | null;
@@ -36,7 +33,7 @@ interface PrintOrder {
   shop?: { name: string } | null;
   checkpoint?: { name: string } | null;
   rider?: { fullName: string; phone: string | null } | null;
-  items: { name: string; quantity: number; unitPrice: string | null }[];
+  items: { name: string; quantity: number }[];
   statusHistory: { status: string; note: string | null; createdAt: string; changer: { fullName: string } | null }[];
 }
 
@@ -141,11 +138,6 @@ function OrderSheet({ order: o, last }: { order: PrintOrder; last: boolean }) {
     ["Rider", o.rider ? [o.rider.fullName, localPhone(o.rider.phone)].filter(Boolean).join(" · ") : null],
     ["Delivery day", new Date(o.scheduledDate).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })],
   ];
-  const money: [string, string | null][] = [
-    ["Items", o.itemPrice ? formatGhs(Number(o.itemPrice)) : null],
-    ["Delivery fee", formatGhs(Number(o.deliveryFee))],
-    ["Total", formatGhs(Number(o.totalAmount))],
-  ];
 
   return (
     <article className={`pb-8 ${last ? "" : "mb-8 border-b border-border print:mb-0 print:border-0 print:[break-after:page]"}`}>
@@ -172,18 +164,13 @@ function OrderSheet({ order: o, last }: { order: PrintOrder; last: boolean }) {
         <section className="mt-4 [break-inside:avoid]">
           <h2 className="mb-1 text-[13px] font-bold">Items</h2>
           {o.items.map((it, i) => (
-            <div key={`${it.name}-${i}`} className="flex justify-between border-b border-border py-1.5 text-[13px]">
-              <span>
-                {it.quantity}× {it.name}
-              </span>
-              <span>{it.unitPrice ? formatGhs(Number(it.unitPrice)) : "—"}</span>
+            <div key={`${it.name}-${i}`} className="border-b border-border py-1.5 text-[13px]">
+              {it.quantity}× {it.name}
             </div>
           ))}
         </section>
       ) : null}
 
-      <Table rows={money} strongLast />
-      {o.paystackRef ? <p className="mt-2 text-[11px] text-muted">Payment ref {o.paystackRef}</p> : null}
       {o.cancellationReason ? <p className="mt-2 text-[13px]">Cancelled: {o.cancellationReason}</p> : null}
 
       {o.statusHistory.length > 0 ? (
@@ -214,14 +201,14 @@ function Block({ label, main, sub }: { label: string; main: string; sub?: string
   );
 }
 
-function Table({ rows, strongLast }: { rows: [string, string | null | undefined][]; strongLast?: boolean }) {
+function Table({ rows }: { rows: [string, string | null | undefined][] }) {
   const shown = rows.filter(([, v]) => !!v);
   return (
     <section className="mt-4 [break-inside:avoid]">
-      {shown.map(([k, v], i) => (
+      {shown.map(([k, v]) => (
         <div
           key={k}
-          className={`flex justify-between gap-6 border-b border-border py-1.5 text-[13px] ${strongLast && i === shown.length - 1 ? "font-bold" : ""}`}
+          className="flex justify-between gap-6 border-b border-border py-1.5 text-[13px]"
         >
           <span className="text-muted">{k}</span>
           <span className="text-right">{v}</span>
