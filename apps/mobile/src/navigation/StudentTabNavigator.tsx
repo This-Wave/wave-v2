@@ -51,7 +51,7 @@ export function StudentTabNavigator() {
         <Tab.Screen
           name="Send"
           component={SendPlaceholder}
-          options={{ tabBarLabel: "Send a package" }}
+          options={{ tabBarLabel: "Order" }}
           listeners={({ navigation }) => ({
             tabPress: (e) => {
               e.preventDefault();

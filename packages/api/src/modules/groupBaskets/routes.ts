@@ -5,7 +5,7 @@ import {
   canAddToBasket,
   canLockBasket,
   generateBasketCode,
-  isCutoffPassedToday,
+  isDayClosed,
   isValidBasketCode,
   normalizeBasketCode,
   resolveFeature,
@@ -158,7 +158,7 @@ export async function groupBasketRoutes(fastify: FastifyInstance) {
       itemCount: basket._count.items,
       quantity,
       // A basket for today's Wave stops accepting items at noon, same as an order.
-      cutoffPassed: isSameDay(basket.scheduledDate, new Date()) && isCutoffPassedToday(),
+      cutoffPassed: isDayClosed(basket.scheduledDate),
     });
     if (refusal) {
       return reply.code(409).send({ error: basketRefusalMessage(refusal), refusal });
@@ -316,12 +316,4 @@ export async function groupBasketRoutes(fastify: FastifyInstance) {
     });
     return reply.send({ baskets });
   });
-}
-
-function isSameDay(a: Date, b: Date): boolean {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
 }

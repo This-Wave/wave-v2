@@ -109,7 +109,7 @@ export const LEGAL_OPERATOR = LEGAL_DETAILS.operator;
 export const LEGAL_BRAND = "Wave";
 
 /** Shown on both documents. Bump whenever the text materially changes. */
-export const LEGAL_LAST_UPDATED = "21 September 2026";
+export const LEGAL_LAST_UPDATED = "9 December 2026";
 
 /**
  * Flip to `true` once a qualified adviser has reviewed both documents.
@@ -176,7 +176,7 @@ export const TERMS: LegalDoc = {
         },
         {
           kind: "p",
-          text: `Wave delivers every day. Orders placed before noon are delivered the same day; orders placed after noon are delivered on a later day you choose. The base delivery fee is GH₵${fee}. Fees may change; the fee shown at checkout is the fee for that order.`,
+          text: `Standard delivery runs on Monday and Thursday, at fixed package-size prices that include final delivery on campus; Standard orders close at 6pm the evening before a run. Priority delivery is offered on Tuesday, Wednesday, Friday, Saturday and Sunday, needs a custom quotation, and is subject to availability: a Priority order is not charged until you accept its quote. All prices are in Ghana cedis (GH₵). The base delivery fee is GH₵${fee}. Fees may change; the price shown at checkout, or in an accepted quote, is the price for that order.`,
         },
         {
           kind: "p",

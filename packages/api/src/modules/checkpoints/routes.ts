@@ -1,4 +1,5 @@
-import { DEFAULT_DELIVERY_FEE_GHS, SIZE_INFO, sizeConfigKey } from "@wave/shared";
+import { DEFAULT_DELIVERY_FEE_GHS, SIZE_INFO, priorityDays } from "@wave/shared";
+import { loadDeliveryConfig } from "../delivery/config";
 import type { FastifyInstance } from "fastify";
 import { createCheckpointSchema, updateCheckpointSchema } from "@wave/shared";
 import { inCampus, outsideCampus } from "../../lib/scope";
@@ -24,15 +25,26 @@ export async function universityRoutes(fastify: FastifyInstance) {
     });
   });
 
-  /** Public prices: each package size and the base fee. Zones carry no price. */
+  /**
+   * Public prices and schedule: each package size, the base fee, and the
+   * Standard / Priority days (owner, 2026-12-09). Zones carry no price.
+   */
   fastify.get("/pricing", async (_request, reply) => {
-    const rows = await fastify.prisma.platformConfig.findMany({
-      where: { key: { in: ["delivery_fee_base", ...SIZE_INFO.map((x) => sizeConfigKey(x.key))] } },
-    });
-    const val = (k: string, d: number) => Number(rows.find((r) => r.key === k)?.value ?? d);
+    const [base, cfg] = await Promise.all([
+      fastify.prisma.platformConfig.findUnique({ where: { key: "delivery_fee_base" } }),
+      loadDeliveryConfig(fastify.prisma),
+    ]);
     return reply.send({
-      baseFee: val("delivery_fee_base", DEFAULT_DELIVERY_FEE_GHS),
-      sizes: SIZE_INFO.map((x) => ({ key: x.key, label: x.label, price: val(sizeConfigKey(x.key), x.defaultPrice) })),
+      baseFee: Number(base?.value ?? DEFAULT_DELIVERY_FEE_GHS),
+      sizes: SIZE_INFO.map((x) => ({
+        key: x.key,
+        label: x.label,
+        nickname: x.nickname,
+        dims: x.dims,
+        maxKg: x.maxKg,
+        price: cfg.sizePrice[x.key] ?? x.defaultPrice,
+      })),
+      schedule: { standardDays: cfg.schedule.standardDays, cutoffHour: cfg.schedule.cutoffHour, priorityDays: priorityDays(cfg.schedule) },
     });
   });
 

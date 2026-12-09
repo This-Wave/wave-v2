@@ -23,4 +23,5 @@ export * from "./schemas/suggestion";
 export * from "./schemas/company";
 export * from "./schemas/growth";
 export * from "./constants/sizes";
+export * from "./constants/deliveryModel";
 export * from "./types";

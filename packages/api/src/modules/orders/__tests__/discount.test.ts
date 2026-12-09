@@ -16,16 +16,14 @@ describe("Discount Engine", () => {
 });
 
 describe("Delivery Day Validation", () => {
-  test("Sunday is standard delivery day", () => {
-    expect(isStandardDeliveryDay(new Date("2026-06-28"))).toBe(true);
+  test("Monday and Thursday are Standard days (since 2026-12-09)", () => {
+    expect(isStandardDeliveryDay(new Date("2026-06-29"))).toBe(true); // Mon
+    expect(isStandardDeliveryDay(new Date("2026-07-02"))).toBe(true); // Thu
   });
 
-  test("Wednesday is standard delivery day", () => {
-    expect(isStandardDeliveryDay(new Date("2026-07-01"))).toBe(true);
-  });
-
-  test("Monday is a delivery day too (every day since 2026-11-04)", () => {
-    expect(isStandardDeliveryDay(new Date("2026-06-29"))).toBe(true);
+  test("Sunday and Wednesday are Priority days", () => {
+    expect(isStandardDeliveryDay(new Date("2026-06-28"))).toBe(false);
+    expect(isStandardDeliveryDay(new Date("2026-07-01"))).toBe(false);
   });
 });
 

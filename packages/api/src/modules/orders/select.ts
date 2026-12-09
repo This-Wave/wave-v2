@@ -48,6 +48,19 @@ const orderScalars = {
   cancellationReason: true,
   createdAt: true,
   updatedAt: true,
+  // Standard / Priority (2026-12-09). Costs are admin-only and never here.
+  deliveryCategory: true,
+  quoteStatus: true,
+  quoteAmount: true,
+  quoteNote: true,
+  quoteExpiresAt: true,
+  merchant: true,
+  externalRef: true,
+  externalTracking: true,
+  packageWeightKg: true,
+  pickedUpAt: true,
+  hqArrivedAt: true,
+  campusArrivedAt: true,
 } as const;
 
 const shopSelect = {

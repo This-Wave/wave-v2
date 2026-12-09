@@ -106,8 +106,8 @@ export function PickupHomeWeb() {
           <ActionCard
             primary
             icon={<PlusIcon size={22} color={colors.onLime} strokeWidth={2.2} />}
-            title="Send a package"
-            body="Someone in Accra hands it over"
+            title="Place an order"
+            body="From someone in Accra, or a SHEIN order"
             disabled={!!paused}
             onPress={() => navigation.navigate("PickupRequest")}
           />

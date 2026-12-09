@@ -32,11 +32,11 @@ type NavItem = {
 const MENUS: Record<AppRole, { subtitle: string; footer: string; items: NavItem[] }> = {
   student: {
     subtitle: "Campus delivery",
-    footer: "Ashesi · Delivering every day",
+    footer: "Ashesi · Standard Mon and Thu",
     items: [
       { label: "Home", tab: "Home", Icon: HomeIcon },
       { label: "Orders", tab: "Orders", Icon: ListIcon },
-      { label: "Send a package", tab: "Send", Icon: PlusIcon },
+      { label: "Order", tab: "Send", Icon: PlusIcon },
       { label: "You", tab: "Profile", Icon: UserIcon },
     ],
   },
@@ -147,7 +147,7 @@ function WaveCard() {
       className="rounded-card border-2 border-b-4 border-line bg-surface p-4"
     >
       <Text className="font-sans-bold text-ui text-ink">{closed ? "Today's Wave has left" : wave.name}</Text>
-      <Text className="font-sans text-body text-muted">{closed ? "Pick another day" : "Order by 12 noon"}</Text>
+      <Text className="font-sans text-body text-muted">{closed ? "Pick another day" : "Order by 6pm the day before"}</Text>
       {closed ? null : <Text className="mt-2 font-display text-heading text-ink">{wave.countdown}</Text>}
       <View className="mt-3 flex-row items-center self-start rounded-input bg-wash px-3 py-2" style={{ gap: 4 }}>
         <Text className="font-sans-bold text-meta text-ink">Change day</Text>

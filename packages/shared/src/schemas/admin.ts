@@ -36,6 +36,17 @@ export const PLATFORM_CONFIG_KEYS = {
   size_price_tide: { min: 0, max: 1000, integer: false, label: "Extra large size price (GH₵)" },
   // 0 turns the first-order code off.
   promo_first_order_pct: { min: 0, max: 100, integer: false, label: "First-order code discount on delivery (%)" },
+  // Standard / Priority model (owner, 2026-12-09). Uno's seller → HQ pickup
+  // rate per size; the HQ → Ashesi leg is an invoice per shipment, never a setting.
+  uno_pickup_ripple: { min: 0, max: 1000, integer: false, label: "Uno pickup, Small (GH₵)" },
+  uno_pickup_wave: { min: 0, max: 1000, integer: false, label: "Uno pickup, Medium (GH₵)" },
+  uno_pickup_swell: { min: 0, max: 1000, integer: false, label: "Uno pickup, Large (GH₵)" },
+  uno_pickup_tide: { min: 0, max: 1000, integer: false, label: "Uno pickup, Extra large (GH₵)" },
+  handling_cost_per_order: { min: 0, max: 1000, integer: false, label: "Handling and running cost per order (GH₵)" },
+  target_margin_pct: { min: 0, max: 95, integer: false, label: "Target profit margin (%)" },
+  // Bit d set = Date#getDay() d is a Standard day. Monday + Thursday = 2 + 16 = 18.
+  standard_days_mask: { min: 1, max: 127, integer: true, label: "Standard delivery days" },
+  standard_cutoff_hour: { min: 0, max: 23, integer: true, label: "Standard cut-off (hour, the day before)" },
 } as const;
 
 export type PlatformConfigKey = keyof typeof PLATFORM_CONFIG_KEYS;
