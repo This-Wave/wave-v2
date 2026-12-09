@@ -91,6 +91,9 @@ export async function sweepAbandonedCheckouts(args: {
       status: { in: ["pending", "payment_pending"] },
       paidAt: null,
       createdAt: { lt: cutoff },
+      // An order waiting on a Priority quote is not an abandoned checkout: it
+      // has nothing to pay yet. Once accepted, the clock runs from acceptance.
+      OR: [{ quoteStatus: null }, { quoteStatus: "accepted", quoteAcceptedAt: { lt: cutoff } }],
     },
     select: { id: true, paystackRef: true, totalAmount: true },
     orderBy: { createdAt: "asc" },

@@ -95,6 +95,10 @@ describe("sweepAbandonedCheckouts — which rows it selects", () => {
           status: { in: ["pending", "payment_pending"] },
           paidAt: null,
           createdAt: { lt: new Date(NOW.getTime() - ABANDONED_CHECKOUT_TTL_MS) },
+          OR: [
+            { quoteStatus: null },
+            { quoteStatus: "accepted", quoteAcceptedAt: { lt: new Date(NOW.getTime() - ABANDONED_CHECKOUT_TTL_MS) } },
+          ],
         },
       }),
     );

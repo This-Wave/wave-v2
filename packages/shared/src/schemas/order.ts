@@ -1,4 +1,5 @@
-import { LEGACY_SIZE_NAMES, PACKAGE_SIZES } from "../constants/sizes";
+import { BULKY_SIZE, LEGACY_SIZE_NAMES, PACKAGE_SIZES } from "../constants/sizes";
+import { ALLOCATION_METHODS, DELIVERY_CATEGORIES, LOGISTICS_STAGES, MERCHANTS, SHIPMENT_STATUSES } from "../constants/deliveryModel";
 import { z } from "zod";
 import {
   DELIVERY_DAYS,
@@ -80,7 +81,19 @@ export const createOrderSchema = z
     /** First-order code (FIRST_ORDER_PROMO_CODE). Checked and priced server-side. */
     promoCode: z.string().trim().max(32).optional(),
     pickupNotes: z.string().trim().max(300).optional(),
-    packageSize: z.preprocess((v) => (typeof v === "string" ? (LEGACY_SIZE_NAMES[v] ?? v) : v), z.enum(PACKAGE_SIZES)).optional(),
+    packageSize: z
+      .preprocess((v) => (typeof v === "string" ? (LEGACY_SIZE_NAMES[v] ?? v) : v), z.enum([...PACKAGE_SIZES, BULKY_SIZE]))
+      .optional(),
+    /**
+     * Standard (fixed price, Standard days) or Priority (quoted by hand, other
+     * days). Defaults to Standard so an older app keeps placing the orders it did.
+     */
+    deliveryCategory: z.enum(DELIVERY_CATEGORIES).default("standard"),
+    /** Pickup only: the student bought it from this merchant, shipping to our Accra address. */
+    merchant: z.enum(MERCHANTS).optional(),
+    /** The merchant's order number, e.g. a SHEIN order number. */
+    externalRef: z.string().trim().min(4).max(40).optional(),
+    externalTracking: z.string().trim().max(60).optional(),
   })
   // --- buy_for_me -----------------------------------------------------------
   .refine((v) => (v.orderType === "buy_for_me" ? !!v.shopId : true), {
@@ -136,6 +149,10 @@ export const createOrderSchema = z
       path: ["shopId"],
     },
   )
+  .refine((v) => (v.merchant ? v.orderType === "pickup" && !!v.externalRef : true), {
+    message: "Give the merchant's order number",
+    path: ["externalRef"],
+  })
   // --- shared ---------------------------------------------------------------
   .refine((v) => v.originCheckpointId !== v.checkpointId, {
     message: "Collection and drop-off cannot be the same checkpoint",
@@ -185,3 +202,52 @@ export const orderTotalInputSchema = z.object({
   surchargePct: z.number().min(0).max(100).default(0),
 });
 export type OrderTotalInput = z.infer<typeof orderTotalInputSchema>;
+
+
+// --- Standard / Priority admin inputs (owner, 2026-12-09) ------------------
+
+const money = z.coerce.number().min(0).max(100000);
+
+export const createShipmentSchema = z.object({
+  runDate: z.string().date(),
+  category: z.enum(DELIVERY_CATEGORIES).default("standard"),
+  universityId: z.string().uuid().optional(),
+  notes: z.string().trim().max(300).optional(),
+});
+
+export const updateShipmentSchema = z.object({
+  /** The actual Uno HQ → campus invoice. Never estimated (owner rule 3). */
+  invoiceAmount: money.nullable().optional(),
+  invoiceRef: z.string().trim().max(60).nullable().optional(),
+  totalWeightKg: z.coerce.number().min(0).max(10000).nullable().optional(),
+  allocationMethod: z.enum(ALLOCATION_METHODS).optional(),
+  status: z.enum(SHIPMENT_STATUSES).optional(),
+  notes: z.string().trim().max(300).nullable().optional(),
+});
+
+export const assignShipmentSchema = z.object({
+  shipmentId: z.string().uuid().nullable(),
+  /** Required to put a Priority order on a Standard run (owner rule: never automatic). */
+  allowPriority: z.boolean().default(false),
+});
+
+export const sendQuoteSchema = z.object({
+  unoPickupCost: money,
+  transportCost: money,
+  handlingCost: money,
+  amount: z.coerce.number().positive().max(100000),
+  note: z.string().trim().max(300).optional(),
+  /** Needed, with `finance.override`, when the amount misses cost + target margin. */
+  overrideReason: z.string().trim().min(10).max(300).optional(),
+});
+
+export const logisticsUpdateSchema = z.object({
+  stage: z.enum(LOGISTICS_STAGES).optional(),
+  packageWeightKg: z.coerce.number().positive().max(500).nullable().optional(),
+  packageDims: z.string().trim().max(40).nullable().optional(),
+  packageSize: z.enum([...PACKAGE_SIZES, BULKY_SIZE]).optional(),
+});
+
+export const financialApproveSchema = z.object({
+  overrideReason: z.string().trim().min(10).max(300).optional(),
+});

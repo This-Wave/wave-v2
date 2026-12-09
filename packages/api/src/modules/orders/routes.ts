@@ -36,7 +36,17 @@ import {
   perAccount,
 } from "../../plugins/rateLimit";
 import { riderEarningFor, riderEarningPct } from "../riders/earningRate";
-import { SIZE_INFO, deliveryFeeFor, normalizeGhanaLocalDigits, resolveFeature, sizeConfigKey, toGhanaE164 } from "@wave/shared";
+import {
+  BULKY_SIZE,
+  WAREHOUSE_ZONE_CODE,
+  deliveryFeeFor,
+  isPriorityDayOk,
+  isStandardRunOpen,
+  normalizeGhanaLocalDigits,
+  resolveFeature,
+  toGhanaE164,
+} from "@wave/shared";
+import { loadDeliveryConfig } from "../delivery/config";
 import { pausedFor, pausedReply } from "../switches/routes";
 import { isBetaTester } from "../beta/access";
 import { activeDelivery } from "../companies/mode";
@@ -76,16 +86,20 @@ export async function orderRoutes(fastify: FastifyInstance) {
         return reply.code(400).send({ error: "That delivery date has already passed" });
       }
 
-      // Every day is a delivery day since 2026-11-04, so there is no rush
-      // order any more: `isSpecialOrder` from an older client is accepted and
-      // ignored rather than charged. What remains is the noon cutoff, which
-      // was only ever enforced in the app.
-      if (!isStandardDeliveryDay(scheduledDate)) {
-        return reply.code(400).send({ error: "Wave does not deliver on that day" });
-      }
-      if (isDayClosed(scheduledDate)) {
+      // Standard runs on its fixed days and closes the evening before; Priority
+      // is any other day and is quoted by hand (owner, 2026-12-09). Days and
+      // cut-off are settings. A Priority or bulky order is created unpriced and
+      // cannot be paid until the student accepts a quote.
+      const deliveryCfg = await loadDeliveryConfig(fastify.prisma);
+      const isPriority = input.deliveryCategory === "priority";
+      const needsQuote = isPriority || input.packageSize === BULKY_SIZE;
+      if (isPriority) {
+        if (!isPriorityDayOk(scheduledDate, today, deliveryCfg.schedule)) {
+          return reply.code(400).send({ error: "Priority delivery isn't offered on that day. Pick a non-Standard day." });
+        }
+      } else if (!isStandardRunOpen(scheduledDate, today, deliveryCfg.schedule)) {
         return reply.code(400).send({
-          error: "Ordering for today closed at noon. Pick tomorrow.",
+          error: "Standard delivery runs on Monday and Thursday, and ordering closes the evening before. Pick the next run.",
         });
       }
 
@@ -167,7 +181,7 @@ export async function orderRoutes(fastify: FastifyInstance) {
       );
       const validCheckpoints = await fastify.prisma.checkpoint.findMany({
         where: { id: { in: checkpointIds }, universityId, isActive: true },
-        select: { id: true, zone: { select: { deliveryFee: true, isActive: true } } },
+        select: { id: true, zone: { select: { deliveryFee: true, isActive: true, code: true } } },
       });
       if (validCheckpoints.length !== checkpointIds.length) {
         return reply
@@ -191,13 +205,24 @@ export async function orderRoutes(fastify: FastifyInstance) {
       // The fee is the package size's price (no zone add-on since 2026-12-07).
       // An order without a size (older app, suggested shop) uses the base fee
       // in the size's place, which is what it cost before.
-      let sizePrice: number | null = null;
-      if (input.orderType === "pickup" && input.packageSize) {
-        const row = await fastify.prisma.platformConfig.findUnique({ where: { key: sizeConfigKey(input.packageSize) } });
-        const fallback = SIZE_INFO.find((x) => x.key === input.packageSize)?.defaultPrice ?? baseDeliveryFee;
-        sizePrice = Number(row?.value ?? fallback);
+      // A SHEIN (merchant) order is shipped by the student to our Accra
+      // address, so it is always collected at the Wave warehouse.
+      if (input.merchant && origin?.zone?.code !== WAREHOUSE_ZONE_CODE) {
+        return reply.code(400).send({ error: "A SHEIN order is collected at the Wave warehouse" });
       }
-      const deliveryFee = deliveryFeeFor({ sizePrice, baseFee: baseDeliveryFee });
+      let sizePrice: number | null = null;
+      if (input.orderType === "pickup" && input.packageSize && input.packageSize !== BULKY_SIZE) {
+        sizePrice = deliveryCfg.sizePrice[input.packageSize] ?? null;
+      }
+      // Never charge the Standard price for a quoted order (owner rule 1): it
+      // is 0 until a quote is accepted, and payment is refused until then.
+      const deliveryFee = needsQuote ? 0 : deliveryFeeFor({ sizePrice, baseFee: baseDeliveryFee });
+      // Cost snapshot for profit reporting: Uno's pickup rate for the size and
+      // the per-order handling cost, as configured when the order was placed.
+      const unoPickupCost =
+        input.orderType === "pickup" && input.packageSize && input.packageSize !== BULKY_SIZE
+          ? (deliveryCfg.unoPickup[input.packageSize] ?? null)
+          : null;
 
       // --- The basket, and with it the price -------------------------------
       //
@@ -255,6 +280,10 @@ export async function orderRoutes(fastify: FastifyInstance) {
       // till total — so the amount payable NOW is the delivery fee only. For the
       // other two types the total is final at this point.
       const chargeableItemsTotal = input.orderType === "shop_pickup" ? 0 : basket.itemsTotal;
+      if (needsQuote) {
+        discountPct = 0;
+        promoCode = null;
+      }
       const totalAmount = calculateOrderTotal({
         itemPrice: chargeableItemsTotal,
         deliveryFee,
@@ -280,8 +309,15 @@ export async function orderRoutes(fastify: FastifyInstance) {
                   : null,
                 pickupNotes: input.pickupNotes || null,
                 packageSize: input.packageSize ?? null,
+                merchant: input.merchant ?? null,
+                externalRef: input.externalRef ?? null,
+                externalTracking: input.externalTracking || null,
+                unoPickupCost,
               }
             : {}),
+          deliveryCategory: input.deliveryCategory,
+          quoteStatus: needsQuote ? "requested" : null,
+          handlingCost: needsQuote ? null : deliveryCfg.handlingPerOrder,
           itemPrice: chargeableItemsTotal,
           deliveryFee,
           discountApplied: discountPct,

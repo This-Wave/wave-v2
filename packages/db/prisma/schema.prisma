@@ -104,6 +104,28 @@ enum OrderFailureReason {
   no_rider
 }
 
+/// Standard runs on fixed days at fixed prices; Priority is quoted by hand
+/// (owner, 2026-12-09).
+enum DeliveryCategory {
+  standard
+  priority
+}
+
+enum QuoteStatus {
+  requested
+  quoted
+  accepted
+  declined
+  expired
+}
+
+enum ShipmentStatus {
+  planned
+  in_transit
+  arrived
+  closed
+}
+
 enum OrderStatus {
   pending
   payment_pending
@@ -162,6 +184,7 @@ model University {
   checkpoints     Checkpoint[]
   shops           Shop[]
   orders          Order[]
+  shipments       Shipment[]
   shopSuggestions ShopSuggestion[]
   featureFlags    FeatureFlag[]
   serviceSwitches ServiceSwitch[]
@@ -218,8 +241,8 @@ model Profile {
   createdAt         DateTime    @default(now()) @map("created_at")
   updatedAt         DateTime    @updatedAt @map("updated_at")
 
-  university      University? @relation("ProfileUniversity", fields: [universityId], references: [id])
-  adminUniversity University? @relation("AdminUniversity", fields: [adminUniversityId], references: [id])
+  university      University?      @relation("ProfileUniversity", fields: [universityId], references: [id])
+  adminUniversity University?      @relation("AdminUniversity", fields: [adminUniversityId], references: [id])
   company         DeliveryCompany? @relation("CompanyMembers", fields: [companyId], references: [id])
   assignedOrders  Order[]          @relation("OrderAssignedBy")
 
@@ -427,27 +450,27 @@ model ShopSuggestion {
 }
 
 model Order {
-  id                 String  @id @default(uuid())
-  studentId          String  @map("student_id")
-  riderId            String? @map("rider_id")
+  id                 String    @id @default(uuid())
+  studentId          String    @map("student_id")
+  riderId            String?   @map("rider_id")
   // Null for a package pickup: there is no shop involved, the student already
   // has the thing and just needs it carried.
-  shopId             String? @map("shop_id")
+  shopId             String?   @map("shop_id")
   // Where a package is collected FROM. Null for a Buy For Me order, whose
   // origin is the shop.
-  originCheckpointId String? @map("origin_checkpoint_id")
+  originCheckpointId String?   @map("origin_checkpoint_id")
   // The suggested, not-yet-onboarded shop this run buys from. Set only on a
   // `shop_pickup`, where it stands in for `shopId`.
-  suggestionId       String? @map("suggestion_id")
+  suggestionId       String?   @map("suggestion_id")
   // Where the order is handed to the student. Always set, for both kinds.
-  checkpointId       String  @map("checkpoint_id")
-  universityId       String  @map("university_id")
+  checkpointId       String    @map("checkpoint_id")
+  universityId       String    @map("university_id")
   /// The delivery company that ran this order. Set when its dispatcher assigns
   /// it; a company order earns no per-rider `RiderEarning` — the company is
   /// paid on its statement instead.
-  companyId          String? @map("company_id")
+  companyId          String?   @map("company_id")
   assignedAt         DateTime? @map("assigned_at")
-  assignedById       String? @map("assigned_by_id")
+  assignedById       String?   @map("assigned_by_id")
 
   orderType OrderType @default(buy_for_me) @map("order_type")
 
@@ -496,10 +519,10 @@ model Order {
   // provider's reference took the charge; a Moolre one starts `WAVEM`
   // (`payments/moolre.ts`). The number and network that paid by Moolre MoMo are
   // kept because Moolre has no refund call: a refund is a payout back to them.
-  momoPayer        String?   @map("momo_payer")
-  momoNetwork      String?   @map("momo_network")
-  goodsMomoPayer   String?   @map("goods_momo_payer")
-  goodsMomoNetwork String?   @map("goods_momo_network")
+  momoPayer        String? @map("momo_payer")
+  momoNetwork      String? @map("momo_network")
+  goodsMomoPayer   String? @map("goods_momo_payer")
+  goodsMomoNetwork String? @map("goods_momo_network")
 
   // bcrypt for rider verify. Ciphertext (AES-GCM) so the owning student can
   // read the code in the app — never selected on general order queries.
@@ -528,6 +551,38 @@ model Order {
   /// rather than a join. A test order is never offered to a real shop or rider.
   isTest Boolean @default(false) @map("is_test")
 
+  // --- Standard / Priority (owner, 2026-12-09) -----------------------------
+  deliveryCategory        DeliveryCategory @default(standard) @map("delivery_category")
+  /// Null when the order has a fixed price. Set for Priority and bulky orders,
+  /// which cannot be paid until the student accepts a quote.
+  quoteStatus             QuoteStatus?     @map("quote_status")
+  quoteAmount             Decimal?         @map("quote_amount") @db.Decimal(10, 2)
+  quoteNote               String?          @map("quote_note")
+  quotedAt                DateTime?        @map("quoted_at")
+  quoteExpiresAt          DateTime?        @map("quote_expires_at")
+  quoteAcceptedAt         DateTime?        @map("quote_accepted_at")
+  quotedById              String?          @map("quoted_by_id")
+  /// e.g. "shein": the student bought it and shipped it to our Accra address.
+  merchant                String?
+  externalRef             String?          @map("external_ref")
+  externalTracking        String?          @map("external_tracking")
+  packageWeightKg         Decimal?         @map("package_weight_kg") @db.Decimal(7, 2)
+  packageDims             String?          @map("package_dims")
+  /// Costs, recorded so every order and shipment has an actual profit.
+  unoPickupCost           Decimal?         @map("uno_pickup_cost") @db.Decimal(10, 2)
+  allocatedTransportCost  Decimal?         @map("allocated_transport_cost") @db.Decimal(10, 2)
+  handlingCost            Decimal?         @map("handling_cost") @db.Decimal(10, 2)
+  financialApprovedAt     DateTime?        @map("financial_approved_at")
+  financialApprovedById   String?          @map("financial_approved_by_id")
+  financialOverrideReason String?          @map("financial_override_reason")
+  /// Where the parcel is: collected from the seller, at Uno HQ, on campus.
+  /// Room-to-room delivery is `deliveredAt`.
+  pickedUpAt              DateTime?        @map("picked_up_at")
+  hqArrivedAt             DateTime?        @map("hq_arrived_at")
+  campusArrivedAt         DateTime?        @map("campus_arrived_at")
+  shipmentId              String?          @map("shipment_id")
+  shipment                Shipment?        @relation(fields: [shipmentId], references: [id])
+
   notes              String?
   cancellationReason String?             @map("cancellation_reason")
   /// Set alongside `cancellationReason` wherever an order ends unhappily.
@@ -536,14 +591,14 @@ model Order {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  student          Profile         @relation("StudentOrders", fields: [studentId], references: [id])
-  rider            Profile?        @relation("RiderOrders", fields: [riderId], references: [id])
-  shop             Shop?           @relation(fields: [shopId], references: [id])
-  checkpoint       Checkpoint      @relation("OrderDropoff", fields: [checkpointId], references: [id])
-  originCheckpoint Checkpoint?     @relation("OrderPickup", fields: [originCheckpointId], references: [id])
-  university       University      @relation(fields: [universityId], references: [id])
-  product          Product?        @relation(fields: [productId], references: [id])
-  suggestion       ShopSuggestion? @relation(fields: [suggestionId], references: [id])
+  student          Profile          @relation("StudentOrders", fields: [studentId], references: [id])
+  rider            Profile?         @relation("RiderOrders", fields: [riderId], references: [id])
+  shop             Shop?            @relation(fields: [shopId], references: [id])
+  checkpoint       Checkpoint       @relation("OrderDropoff", fields: [checkpointId], references: [id])
+  originCheckpoint Checkpoint?      @relation("OrderPickup", fields: [originCheckpointId], references: [id])
+  university       University       @relation(fields: [universityId], references: [id])
+  product          Product?         @relation(fields: [productId], references: [id])
+  suggestion       ShopSuggestion?  @relation(fields: [suggestionId], references: [id])
   company          DeliveryCompany? @relation(fields: [companyId], references: [id])
   assignedBy       Profile?         @relation("OrderAssignedBy", fields: [assignedById], references: [id])
 
@@ -559,7 +614,36 @@ model Order {
   /// the database agree and it stops being silently removed.
   @@index([orderType])
   @@index([companyId, scheduledDate])
+  @@index([shipmentId])
+  @@index([quoteStatus])
   @@map("orders")
+}
+
+/// One consolidated load from Uno HQ to a campus: a Standard run (Monday,
+/// Thursday) or a Priority trip. Uno invoices the load by total weight, so the
+/// invoice lives here and is split across the orders for profit reporting.
+model Shipment {
+  id               String           @id @default(uuid())
+  universityId     String           @map("university_id")
+  runDate          DateTime         @map("run_date") @db.Date
+  category         DeliveryCategory @default(standard)
+  status           ShipmentStatus   @default(planned)
+  /// The actual invoice. Null until it arrives; never estimated.
+  invoiceAmount    Decimal?         @map("invoice_amount") @db.Decimal(10, 2)
+  invoiceRef       String?          @map("invoice_ref")
+  totalWeightKg    Decimal?         @map("total_weight_kg") @db.Decimal(8, 2)
+  allocationMethod String           @default("weight") @map("allocation_method")
+  allocatedAt      DateTime?        @map("allocated_at")
+  notes            String?
+  createdById      String?          @map("created_by_id")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  university University @relation(fields: [universityId], references: [id])
+  orders     Order[]
+
+  @@index([universityId, runDate])
+  @@map("shipments")
 }
 
 model OrderStatusHistory {
@@ -615,16 +699,16 @@ model RiderVerification {
 }
 
 model StudentDeliveryStats {
-  studentId       String @id @map("student_id")
+  studentId        String   @id @map("student_id")
   /// Lifetime deliveries. Never reset — it is the account's history, and the
   /// admin and the profile both report on it.
-  totalDeliveries Int    @default(0) @map("total_deliveries")
+  totalDeliveries  Int      @default(0) @map("total_deliveries")
   /// Stamps toward the NEXT reward, which is why this exists alongside
   /// `totalDeliveries`: the discount became one-shot on 2026-09-23, so the
   /// number that earns it has to be spendable. Incremented on every delivery,
   /// reduced by the threshold when a discounted order is actually paid for, and
   /// put back if that order is later refunded.
-  rewardStamps    Int    @default(0) @map("reward_stamps")
+  rewardStamps     Int      @default(0) @map("reward_stamps")
   discountEligible Boolean  @default(false) @map("discount_eligible")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
@@ -827,19 +911,19 @@ model BetaFeedback {
 /// and `delivery_company_id` — so the switch back to independent riders is one
 /// setting, not a data migration.
 model DeliveryCompany {
-  id           String           @id @default(uuid())
-  name         String
-  contactName  String?          @map("contact_name")
-  contactPhone String?          @map("contact_phone")
-  isActive     Boolean          @default(true) @map("is_active")
-  rateType     CompanyRateType? @map("rate_type")
-  rateValue    Decimal?         @map("rate_value") @db.Decimal(10, 2)
+  id            String           @id @default(uuid())
+  name          String
+  contactName   String?          @map("contact_name")
+  contactPhone  String?          @map("contact_phone")
+  isActive      Boolean          @default(true) @map("is_active")
+  rateType      CompanyRateType? @map("rate_type")
+  rateValue     Decimal?         @map("rate_value") @db.Decimal(10, 2)
   /// SHA-256 of the company's private list link. The link itself is shown to
   /// staff once and never stored, so a database read cannot reveal it. Null =
   /// no link, or it was turned off.
-  listTokenHash String?         @unique @map("list_token_hash")
-  createdAt    DateTime         @default(now()) @map("created_at")
-  updatedAt    DateTime         @updatedAt @map("updated_at")
+  listTokenHash String?          @unique @map("list_token_hash")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
 
   members Profile[] @relation("CompanyMembers")
   orders  Order[]
@@ -985,7 +1069,6 @@ model RefundRequest {
   @@index([orderId])
   @@map("refund_request")
 }
-
 
 // --- Growth: guests, business leads, admin messages (2026-11-26) -------------
 

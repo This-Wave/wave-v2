@@ -22,10 +22,11 @@ const SHOP = "11111111-1111-1111-1111-111111111111";
 const CHECKPOINT = "22222222-2222-2222-2222-222222222222";
 const PRODUCT = "33333333-3333-3333-3333-333333333333";
 
-/** The next occurrence of `weekday` strictly after today, as YYYY-MM-DD (UTC). */
+/** The next occurrence of `weekday` at least two days out, as YYYY-MM-DD (UTC). */
 function upcoming(weekday: number): string {
   const d = new Date();
   d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() + 1);
   do {
     d.setUTCDate(d.getUTCDate() + 1);
   } while (d.getUTCDay() !== weekday);
@@ -44,7 +45,7 @@ function past(weekday: number): string {
 
 function makePrisma() {
   return {
-    platformConfig: { findUnique: vi.fn().mockResolvedValue(null) },
+    platformConfig: { findUnique: vi.fn().mockResolvedValue(null), findMany: vi.fn().mockResolvedValue([]) },
     studentDeliveryStats: { findUnique: vi.fn().mockResolvedValue(null) },
     profile: { findUnique: vi.fn().mockResolvedValue({ universityId: "uni-1" }) },
     checkpoint: { findMany: vi.fn().mockResolvedValue([{ id: CHECKPOINT, zone: null }]) },
@@ -93,17 +94,17 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("POST /orders — the noon cutoff is enforced on the server", () => {
-  test("refuses today after noon, accepts today before noon", async () => {
+describe("POST /orders — the Standard cut-off is enforced on the server", () => {
+  test("Thursday's run closes at 6pm on Wednesday", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      vi.setSystemTime(new Date("2026-11-04T13:00:00Z"));
-      const late = await place("2026-11-04");
+      vi.setSystemTime(new Date("2026-12-09T19:00:00Z"));
+      const late = await place("2026-12-10");
       expect(late.statusCode).toBe(400);
-      expect(late.json().error).toMatch(/closed at noon/i);
+      expect(late.json().error).toMatch(/evening before/i);
 
-      vi.setSystemTime(new Date("2026-11-04T09:00:00Z"));
-      expect((await place("2026-11-04")).statusCode).toBe(201);
+      vi.setSystemTime(new Date("2026-12-09T17:00:00Z"));
+      expect((await place("2026-12-10")).statusCode).toBe(201);
     } finally {
       vi.useRealTimers();
     }
@@ -111,37 +112,51 @@ describe("POST /orders — the noon cutoff is enforced on the server", () => {
 });
 
 describe("POST /orders — the scheduled date has to be in the future", () => {
-  test("refuses a Wave day that has already been and gone", async () => {
-    const res = await place(past(0));
+  test("refuses a Standard day that has already been and gone", async () => {
+    const res = await place(past(1));
 
     expect(res.statusCode).toBe(400);
     expect(res.json().error).toMatch(/already passed/i);
   });
 
-  test("refuses a past Wednesday too — it is the date, not the day, that is wrong", async () => {
-    expect((await place(past(3))).statusCode).toBe(400);
+  test("accepts the next Monday", async () => {
+    expect((await place(upcoming(1))).statusCode).toBe(201);
   });
 
-  test("accepts the next Sunday", async () => {
-    expect((await place(upcoming(0))).statusCode).toBe(201);
-  });
-
-  test("accepts the next Wednesday", async () => {
-    expect((await place(upcoming(3))).statusCode).toBe(201);
-  });
-
-  test("any future weekday is accepted, and stored under its own name", async () => {
-    const res = await place(upcoming(2));
+  test("accepts the next Thursday, stored under its own name", async () => {
+    const res = await place(upcoming(4));
     expect(res.statusCode).toBe(201);
     const data = prisma.order.create.mock.calls.at(-1)?.[0]?.data;
-    expect(data.deliveryDay).toBe("tuesday");
-    expect(data.isSpecialOrder).toBe(false);
-    expect(Number(data.surchargeApplied)).toBe(0);
+    expect(data.deliveryDay).toBe("thursday");
+    expect(data.deliveryCategory).toBe("standard");
+    expect(data.quoteStatus).toBeNull();
+  });
+
+  test("a Tuesday is not a Standard day", async () => {
+    const res = await place(upcoming(2));
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toMatch(/Monday and Thursday/);
   });
 
   test("an old client's rush flag is ignored, never charged", async () => {
     const res = await place(upcoming(4), { isSpecialOrder: true });
     expect(res.statusCode).toBe(201);
     expect(Number(prisma.order.create.mock.calls.at(-1)?.[0]?.data.surchargeApplied)).toBe(0);
+  });
+});
+
+describe("POST /orders — Priority is quoted, never priced automatically", () => {
+  test("a Priority order on a Tuesday is created unpriced, waiting for a quote", async () => {
+    const res = await place(upcoming(2), { deliveryCategory: "priority" });
+    expect(res.statusCode).toBe(201);
+    const data = prisma.order.create.mock.calls.at(-1)?.[0]?.data;
+    expect(data.deliveryCategory).toBe("priority");
+    expect(data.quoteStatus).toBe("requested");
+    expect(Number(data.deliveryFee)).toBe(0);
+  });
+
+  test("Priority can't be asked for on a Standard day", async () => {
+    const res = await place(upcoming(1), { deliveryCategory: "priority" });
+    expect(res.statusCode).toBe(400);
   });
 });
