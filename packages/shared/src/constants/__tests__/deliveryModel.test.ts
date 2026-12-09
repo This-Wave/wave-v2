@@ -16,27 +16,28 @@ import {
 const MAXKG = { ripple: 3, wave: 8, swell: 15, tide: 20 };
 
 describe("schedule", () => {
-  it("Monday and Thursday by default; Priority is every other day", () => {
+  it("Monday, Wednesday and Saturday by default; Priority is every other day", () => {
+    expect(daysFromMask(74)).toEqual([1, 3, 6]);
+    expect(maskFromDays([1, 3, 6])).toBe(74);
     expect(daysFromMask(18)).toEqual([1, 4]);
-    expect(maskFromDays([1, 4])).toBe(18);
-    expect(priorityDays()).toEqual([0, 2, 3, 5, 6]);
+    expect(priorityDays()).toEqual([0, 2, 4, 5]);
   });
 
   it("closes a Standard run at 6pm the day before", () => {
-    const thu = new Date("2026-12-10T00:00:00Z");
-    expect(standardCutoff(thu).toISOString()).toBe("2026-12-09T18:00:00.000Z");
-    expect(isStandardRunOpen(thu, new Date("2026-12-09T17:59:00Z"))).toBe(true);
-    expect(isStandardRunOpen(thu, new Date("2026-12-09T18:00:00Z"))).toBe(false);
+    const sat = new Date("2026-12-12T00:00:00Z");
+    expect(standardCutoff(sat).toISOString()).toBe("2026-12-11T18:00:00.000Z");
+    expect(isStandardRunOpen(sat, new Date("2026-12-11T17:59:00Z"))).toBe(true);
+    expect(isStandardRunOpen(sat, new Date("2026-12-11T18:00:00Z"))).toBe(false);
   });
 
   it("offers the next open runs, skipping a closed one", () => {
-    const runs = upcomingStandardRuns(new Date("2026-12-09T19:00:00Z"), 2).map((d) => d.toISOString().slice(0, 10));
-    expect(runs).toEqual(["2026-12-14", "2026-12-17"]);
+    const runs = upcomingStandardRuns(new Date("2026-12-11T19:00:00Z"), 2).map((d) => d.toISOString().slice(0, 10));
+    expect(runs).toEqual(["2026-12-14", "2026-12-16"]);
   });
 
   it("lists Priority days from today", () => {
     const days = upcomingPriorityDays(new Date("2026-12-09T10:00:00Z"), 3).map((d) => d.toISOString().slice(0, 10));
-    expect(days).toEqual(["2026-12-09", "2026-12-11", "2026-12-12"]);
+    expect(days).toEqual(["2026-12-10", "2026-12-11", "2026-12-13"]);
   });
 });
 

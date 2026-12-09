@@ -44,7 +44,7 @@ export const PLATFORM_CONFIG_KEYS = {
   uno_pickup_tide: { min: 0, max: 1000, integer: false, label: "Uno pickup, Extra large (GH₵)" },
   handling_cost_per_order: { min: 0, max: 1000, integer: false, label: "Handling and running cost per order (GH₵)" },
   target_margin_pct: { min: 0, max: 95, integer: false, label: "Target profit margin (%)" },
-  // Bit d set = Date#getDay() d is a Standard day. Monday + Thursday = 2 + 16 = 18.
+  // Bit d set = Date#getDay() d is a Standard day. Monday + Wednesday + Saturday = 2 + 8 + 64 = 74.
   standard_days_mask: { min: 1, max: 127, integer: true, label: "Standard delivery days" },
   standard_cutoff_hour: { min: 0, max: 23, integer: true, label: "Standard cut-off (hour, the day before)" },
 } as const;

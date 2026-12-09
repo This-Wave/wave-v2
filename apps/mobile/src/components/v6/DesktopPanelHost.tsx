@@ -263,7 +263,7 @@ function WaveCalendarPanel({ onClose }: { onClose: () => void }) {
       }
     >
       <Text className="mb-4 font-sans text-body text-muted">
-        Standard runs Monday and Thursday. Other days are Priority, priced for you.
+        Standard runs Monday, Wednesday and Saturday. Other days are Priority, priced for you.
       </Text>
       <Calendar
         month={month}

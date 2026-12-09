@@ -176,7 +176,7 @@ export const TERMS: LegalDoc = {
         },
         {
           kind: "p",
-          text: `Standard delivery runs on Monday and Thursday, at fixed package-size prices that include final delivery on campus; Standard orders close at 6pm the evening before a run. Priority delivery is offered on Tuesday, Wednesday, Friday, Saturday and Sunday, needs a custom quotation, and is subject to availability: a Priority order is not charged until you accept its quote. All prices are in Ghana cedis (GH₵). The base delivery fee is GH₵${fee}. Fees may change; the price shown at checkout, or in an accepted quote, is the price for that order.`,
+          text: `Standard delivery runs on Monday, Wednesday and Saturday, at fixed package-size prices that include final delivery on campus; Standard orders close at 6pm the evening before a run. Priority delivery is offered on Tuesday, Thursday, Friday and Sunday, needs a custom quotation, and is subject to availability: a Priority order is not charged until you accept its quote. All prices are in Ghana cedis (GH₵). The base delivery fee is GH₵${fee}. Fees may change; the price shown at checkout, or in an accepted quote, is the price for that order.`,
         },
         {
           kind: "p",

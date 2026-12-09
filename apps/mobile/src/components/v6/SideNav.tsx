@@ -32,7 +32,7 @@ type NavItem = {
 const MENUS: Record<AppRole, { subtitle: string; footer: string; items: NavItem[] }> = {
   student: {
     subtitle: "Campus delivery",
-    footer: "Ashesi · Standard Mon and Thu",
+    footer: "Ashesi · Standard Mon, Wed and Sat",
     items: [
       { label: "Home", tab: "Home", Icon: HomeIcon },
       { label: "Orders", tab: "Orders", Icon: ListIcon },

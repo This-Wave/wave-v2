@@ -291,7 +291,7 @@ export function PickupRequestScreen() {
     <View className="flex-row" style={{ gap: 10 }} accessibilityRole="radiogroup" accessibilityLabel="Delivery">
       {(
         [
-          { key: "standard", title: "Standard", body: "Mon and Thu · fixed price" },
+          { key: "standard", title: "Standard", body: "Mon, Wed and Sat · fixed price" },
           { key: "priority", title: "Priority", body: "Other days · we quote" },
         ] as const
       ).map((c) => {

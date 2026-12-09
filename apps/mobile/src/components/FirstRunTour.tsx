@@ -29,7 +29,7 @@ const DECKS: Record<SelfServeProfileRole, Card[]> = {
   student: [
     {
       title: "Wave runs on a schedule",
-      body: "Standard delivery runs Monday and Thursday at fixed prices. Order by 6pm the evening before. Need another day? Ask for a Priority price.",
+      body: "Standard delivery runs Monday, Wednesday and Saturday at fixed prices. Order by 6pm the evening before. Need another day? Ask for a Priority price.",
     },
     {
       title: "Ask for anything",

@@ -95,16 +95,16 @@ beforeEach(() => {
 });
 
 describe("POST /orders — the Standard cut-off is enforced on the server", () => {
-  test("Thursday's run closes at 6pm on Wednesday", async () => {
+  test("Saturday's run closes at 6pm on Friday", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      vi.setSystemTime(new Date("2026-12-09T19:00:00Z"));
-      const late = await place("2026-12-10");
+      vi.setSystemTime(new Date("2026-12-11T19:00:00Z"));
+      const late = await place("2026-12-12");
       expect(late.statusCode).toBe(400);
       expect(late.json().error).toMatch(/evening before/i);
 
-      vi.setSystemTime(new Date("2026-12-09T17:00:00Z"));
-      expect((await place("2026-12-10")).statusCode).toBe(201);
+      vi.setSystemTime(new Date("2026-12-11T17:00:00Z"));
+      expect((await place("2026-12-12")).statusCode).toBe(201);
     } finally {
       vi.useRealTimers();
     }
@@ -123,11 +123,11 @@ describe("POST /orders — the scheduled date has to be in the future", () => {
     expect((await place(upcoming(1))).statusCode).toBe(201);
   });
 
-  test("accepts the next Thursday, stored under its own name", async () => {
-    const res = await place(upcoming(4));
+  test("accepts the next Wednesday, stored under its own name", async () => {
+    const res = await place(upcoming(3));
     expect(res.statusCode).toBe(201);
     const data = prisma.order.create.mock.calls.at(-1)?.[0]?.data;
-    expect(data.deliveryDay).toBe("thursday");
+    expect(data.deliveryDay).toBe("wednesday");
     expect(data.deliveryCategory).toBe("standard");
     expect(data.quoteStatus).toBeNull();
   });
@@ -135,11 +135,11 @@ describe("POST /orders — the scheduled date has to be in the future", () => {
   test("a Tuesday is not a Standard day", async () => {
     const res = await place(upcoming(2));
     expect(res.statusCode).toBe(400);
-    expect(res.json().error).toMatch(/Monday and Thursday/);
+    expect(res.json().error).toMatch(/Monday, Wednesday and Saturday/);
   });
 
   test("an old client's rush flag is ignored, never charged", async () => {
-    const res = await place(upcoming(4), { isSpecialOrder: true });
+    const res = await place(upcoming(6), { isSpecialOrder: true });
     expect(res.statusCode).toBe(201);
     expect(Number(prisma.order.create.mock.calls.at(-1)?.[0]?.data.surchargeApplied)).toBe(0);
   });

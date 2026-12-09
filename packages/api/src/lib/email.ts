@@ -145,7 +145,7 @@ export function welcomeEmail(args: {
   const lines: string[] =
     args.role === "student"
       ? [
-          "You're in. Standard delivery runs Monday and Thursday: order in the app by 6pm the evening before and we'll bring it to your campus checkpoint.",
+          "You're in. Standard delivery runs Monday, Wednesday and Saturday: order in the app by 6pm the evening before and we'll bring it to your campus checkpoint.",
           "When it arrives, show your 6-digit code to collect it. Every 6 deliveries earns you 20% off a delivery fee.",
         ]
       : args.role === "rider"

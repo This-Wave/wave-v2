@@ -98,7 +98,7 @@ export async function orderRoutes(fastify: FastifyInstance) {
         }
       } else if (!isStandardRunOpen(scheduledDate, today, deliveryCfg.schedule)) {
         return reply.code(400).send({
-          error: "Standard delivery runs on Monday and Thursday, and ordering closes the evening before. Pick the next run.",
+          error: "Standard delivery runs on Monday, Wednesday and Saturday, and ordering closes the evening before. Pick the next run.",
         });
       }
 
