@@ -21,6 +21,7 @@ import {
   DEFAULT_FIRST_ORDER_PROMO_PCT,
   FIRST_ORDER_PROMO_CODE,
   SIZE_INFO,
+  WAREHOUSE_ZONE_CODE,
   normalizeGhanaLocalDigits,
   normalizePromoCode,
   type PackageSize,
@@ -100,6 +101,8 @@ export function PickupRequestScreen() {
   const campusPoints = (checkpoints ?? []).filter((c) => !c.zone);
   const from = zonePoints.find((c) => c.id === fromId) ?? zonePoints[0];
   const to = campusPoints.find((c) => c.id === toId) ?? campusPoints[0];
+  // The sender drops the parcel at the warehouse: no address questions to ask.
+  const atWarehouse = from?.zone?.code === WAREHOUSE_ZONE_CODE;
   const sizes = pricing?.sizes ?? SIZE_INFO.map((x) => ({ key: x.key, label: x.label, price: x.defaultPrice }));
   const sizePrice = sizes.find((x) => x.key === size)?.price ?? null;
   const baseFee = pricing?.baseFee ?? DEFAULT_DELIVERY_FEE_GHS;
@@ -145,12 +148,16 @@ export function PickupRequestScreen() {
   const itemOk = !!size && description.trim().length >= 3 && !!scheduled;
   const canNext = [senderOk, pickupOk, itemOk, senderOk && pickupOk && itemOk][step];
 
-  const pickupNotes = [
-    [building.trim(), floor.trim() ? `floor ${floor.trim()}` : ""].filter(Boolean).join(", "),
-    landmark.trim() ? `Landmark: ${landmark.trim()}` : "",
-    `Handover: ${handover}`,
-    instructions.trim(),
-  ]
+  const pickupNotes = (
+    atWarehouse
+      ? ["Sender drops it at the Wave warehouse", instructions.trim()]
+      : [
+          [building.trim(), floor.trim() ? `floor ${floor.trim()}` : ""].filter(Boolean).join(", "),
+          landmark.trim() ? `Landmark: ${landmark.trim()}` : "",
+          `Handover: ${handover}`,
+          instructions.trim(),
+        ]
+  )
     .filter(Boolean)
     .join(" · ")
     .slice(0, 300);
@@ -231,6 +238,13 @@ export function PickupRequestScreen() {
                     <ChevronDownIcon size={20} color={colors.ink} strokeWidth={2.2} />
                   </Pressable>
                 </View>
+                {atWarehouse ? (
+                  <View className="rounded-card border border-hairline bg-surface px-4 py-3">
+                    <Text className="font-sans-bold text-ui text-ink">The sender drops it at the Wave warehouse</Text>
+                    {from?.description ? <Text className="mt-1 font-sans text-body text-muted">{from.description}</Text> : null}
+                  </View>
+                ) : (
+                <>
                 <View className="flex-row" style={{ gap: 12 }}>
                   <View className="flex-1"><Field label="Building or shop" value={building} onChangeText={setBuilding} placeholder="Shell station" maxLength={60} /></View>
                   <View className="flex-1"><Field label="Floor or unit" value={floor} onChangeText={setFloor} placeholder="Ground" maxLength={20} /></View>
@@ -252,7 +266,16 @@ export function PickupRequestScreen() {
                     ))}
                   </View>
                 </View>
-                <Field label="Pickup instructions (optional)" value={instructions} onChangeText={setInstructions} multiline placeholder="Call when you reach the Shell station." maxLength={140} />
+                </>
+                )}
+                <Field
+                  label="Pickup instructions (optional)"
+                  value={instructions}
+                  onChangeText={setInstructions}
+                  multiline
+                  placeholder={atWarehouse ? "Dropping it off on Monday morning." : "Call when you reach the Shell station."}
+                  maxLength={140}
+                />
                 <PickerRow
                   icon={<PinDotIcon size={18} color={colors.ink} strokeWidth={1.9} />}
                   label="You collect at"
