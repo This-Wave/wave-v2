@@ -223,3 +223,10 @@ export const DEFAULT_FIRST_ORDER_PROMO_PCT = 25;
 export function normalizePromoCode(raw: string): string {
   return raw.replace(/\s+/g, "").toUpperCase();
 }
+
+/**
+ * The zone code of the Wave warehouse pickup point (owner, 2026-12-09). The
+ * sender brings the parcel to the warehouse, so the app skips the building,
+ * floor, landmark and handover questions and shows its address instead.
+ */
+export const WAREHOUSE_ZONE_CODE = "W";
