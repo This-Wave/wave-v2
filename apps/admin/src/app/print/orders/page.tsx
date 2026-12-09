@@ -102,9 +102,22 @@ function PrintOrders() {
           Save as PDF
         </button>
       </div>
-      {orders.map((o, i) => (
-        <OrderSheet key={o.id} order={o} last={i === orders.length - 1} />
-      ))}
+      <header className="mb-5 flex items-end justify-between border-b-2 border-ink pb-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-muted">{DROP_OFF.name}</p>
+          <h1 className="font-display text-[26px] font-black leading-tight">Pickup list</h1>
+        </div>
+        <p className="text-right text-[13px] text-muted">
+          {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+          <br />
+          {orders.length} {orders.length === 1 ? "pickup" : "pickups"}
+        </p>
+      </header>
+      <div className="space-y-4">
+        {orders.map((o, i) => (
+          <OrderSheet key={o.id} order={o} n={i + 1} />
+        ))}
+      </div>
     </main>
   );
 }
@@ -124,39 +137,67 @@ const DROP_OFF = {
   contact: "0550076503",
 };
 
-function OrderSheet({ order: o, last }: { order: PrintOrder; last: boolean }) {
+function OrderSheet({ order: o, n }: { order: PrintOrder; n: number }) {
   const notes = parseNotes(o.pickupNotes);
   const pickup = o.orderType === "pickup";
-  const location = pickup
-    ? [notes.building, notes.landmark ? `landmark: ${notes.landmark}` : null, o.originCheckpoint?.name].filter(Boolean).join(", ")
-    : (o.shop?.name ?? "");
-  const contact = pickup ? [o.senderName, localPhone(o.senderPhone)].filter(Boolean).join(", ") : (o.shop?.name ?? "");
+  const contact = pickup ? [o.senderName, localPhone(o.senderPhone)].filter(Boolean).join(" · ") : (o.shop?.name ?? "");
   const goods = o.items.length > 0 ? o.items.map((it) => `${it.quantity}× ${it.name}`).join(", ") : o.itemDescription;
   const size = sizeLabel(o.packageSize);
   const items = [goods, size ? `(${size})` : null].filter(Boolean).join(" ");
-  const extra = [notes.handover ? `Handover: ${notes.handover}` : null, notes.instructions].filter(Boolean).join(". ");
+  const pickupRows: [string, string | null | undefined][] = [
+    ["Location", pickup ? notes.building : o.shop?.name],
+    ["Landmark", notes.landmark],
+    ["Area", o.originCheckpoint?.name],
+    ["Contact", contact],
+    ["Item(s)", items],
+  ];
+  const note = [notes.handover ? `Handover: ${notes.handover}` : null, notes.instructions].filter(Boolean).join(" · ");
 
   return (
-    <article className={`pb-6 [break-inside:avoid] ${last ? "" : "mb-6 border-b border-border"}`}>
-      <p className="mb-2 text-[12px] font-bold text-muted">
-        {orderRef(o.id).replace(/^#/, "")} · {new Date(o.scheduledDate).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
-      </p>
-      <Line k="Pickup location" v={location || "—"} />
-      <Line k="Pickup contact" v={contact || "—"} />
-      <Line k="Pickup Item(s)" v={items || "—"} />
-      {extra ? <Line k="Note" v={extra} /> : null}
-      <div className="h-3" />
-      <Line k="Drop-off name" v={DROP_OFF.name} />
-      <Line k="Drop-off location" v={DROP_OFF.location} />
-      <Line k="Drop-off contact" v={DROP_OFF.contact} />
+    <article className="overflow-hidden rounded-card border border-line [break-inside:avoid]">
+      <div className="flex items-center justify-between border-b border-line bg-canvas px-4 py-2">
+        <p className="text-[14px] font-bold">
+          {n}. {orderRef(o.id).replace(/^#/, "")}
+        </p>
+        <p className="text-[12.5px] text-muted">
+          {new Date(o.scheduledDate).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}
+        </p>
+      </div>
+      <div className="grid grid-cols-[3fr_2fr] divide-x divide-line">
+        <Section title="Pickup" rows={pickupRows} />
+        <Section
+          title="Drop-off"
+          rows={[
+            ["Name", DROP_OFF.name],
+            ["Location", DROP_OFF.location],
+            ["Contact", DROP_OFF.contact],
+          ]}
+        />
+      </div>
+      {note ? (
+        <p className="border-t border-line px-4 py-2 text-[13px]">
+          <span className="font-bold">Note: </span>
+          {note}
+        </p>
+      ) : null}
     </article>
   );
 }
 
-function Line({ k, v }: { k: string; v: string }) {
+function Section({ title, rows }: { title: string; rows: [string, string | null | undefined][] }) {
   return (
-    <p className="py-0.5 text-[14px] leading-snug">
-      <span className="font-bold">{k}:</span> {v}
-    </p>
+    <section className="px-4 py-3">
+      <h2 className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-muted">{title}</h2>
+      <dl className="grid grid-cols-[76px_1fr] gap-x-3 gap-y-1 text-[13.5px] leading-snug">
+        {rows
+          .filter(([, v]) => !!v)
+          .map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted">{k}</dt>
+              <dd className="font-semibold">{v}</dd>
+            </div>
+          ))}
+      </dl>
+    </section>
   );
 }

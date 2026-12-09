@@ -10,3 +10,10 @@
 body {
   font-family: "Inter", sans-serif;
 }
+
+/* Printed sheets (Export PDF) sit on white paper, not the canvas tint. */
+@media print {
+  body {
+    background: #ffffff !important; /* beats the body's bg-canvas class */
+  }
+}
