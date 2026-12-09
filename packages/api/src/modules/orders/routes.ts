@@ -10,9 +10,8 @@ import {
   DEFAULT_LOYALTY_THRESHOLD,
   DEFAULT_GOODS_COST_MAX_GHS,
   deliveryDayOf,
-  isDayClosed,
 } from "@wave/shared";
-import { calculateDiscount, calculateOrderTotal, isStandardDeliveryDay } from "./discount";
+import { calculateDiscount, calculateOrderTotal } from "./discount";
 import { evaluateFirstOrderPromo } from "./promo";
 import {
   buildManualBasket,
