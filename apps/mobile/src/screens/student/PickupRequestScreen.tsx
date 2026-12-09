@@ -31,7 +31,7 @@ import {
   type DeliveryCategory,
   type PackageSize,
 } from "@wave/shared";
-import { deliveryDayFor, formatFullDay, formatGhs, formatGhsCompact, toApiDate } from "../../lib/pricing";
+import { deliveryDayFor, formatFullDay, formatGhs, formatGhsCompact, isStandardRunDay, toApiDate } from "../../lib/pricing";
 import { Rise } from "../../components/v7/Illustration";
 
 type Route = RouteProp<StudentStackParamList, "PickupRequest">;
@@ -101,7 +101,9 @@ export function PickupRequestScreen() {
   const [sheinTracking, setSheinTracking] = useState("");
   // Standard: fixed price, Standard days only. Priority: any other day, priced
   // by quote, so nothing is charged until the student accepts it.
-  const [category, setCategory] = useState<DeliveryCategory>("standard");
+  const [category, setCategory] = useState<DeliveryCategory>(() =>
+    params?.scheduledDate && !isStandardRunDay(new Date(params.scheduledDate)) ? "priority" : "standard",
+  );
   const [description, setDescription] = useState(params?.description ?? "");
   const [dayIndex, setDayIndex] = useState(0);
   const [promo, setPromo] = useState<{ code: string; pct: number } | null>(

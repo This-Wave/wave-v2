@@ -5,14 +5,10 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { StudentStackParamList } from "../../navigation/StudentNavigator";
 import { ActionBar, Button, Gutter, Screen, ScreenBody, TopBar } from "../../components/v6";
 import { Illustration } from "../../components/v7/Illustration";
-import {
-  DEFAULT_DELIVERY_FEE_GHS,
-  DEFAULT_SPECIAL_ORDER_SURCHARGE_PCT,
-} from "@wave/shared";
-import { formatFullDay, formatGhs, formatGhsCompact, upcomingRunDays } from "../../lib/pricing";
+import { formatFullDay, isStandardRunDay, upcomingRunDays } from "../../lib/pricing";
 
 /**
- * Shown once the noon cutoff on a run day has passed.
+ * Shown once ordering for a Standard run has closed (6pm the evening before).
  *
  * Nothing has gone wrong here, so there is no warning colour and no alert
  * glyph — v5 dressed this as an error state with an amber panel. It is a
@@ -21,6 +17,13 @@ import { formatFullDay, formatGhs, formatGhsCompact, upcomingRunDays } from "../
 export function CutoffPassedScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<StudentStackParamList>>();
   const nextRun = useMemo(() => upcomingRunDays(new Date(), 1)[0], []);
+  // The first Priority day from today: any day that isn't a Standard run.
+  const priorityDay = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    while (isStandardRunDay(d)) d.setDate(d.getDate() + 1);
+    return d;
+  }, []);
 
   return (
     <Screen narrow>
@@ -35,18 +38,15 @@ export function CutoffPassedScreen() {
             Today's Wave has left
           </Text>
           <Text className="mb-8 font-sans text-body text-muted">
-            Orders lock at noon on a run day so runners can shop and get back before evening. The
-            next standard run is {nextRun ? formatFullDay(nextRun) : "coming up"}.
+            Standard orders close at 6pm the evening before a run. The next Standard run is{" "}
+            {nextRun ? formatFullDay(nextRun) : "coming up"}.
           </Text>
 
           <View className="rounded-card border border-hairline bg-surface p-5">
             <Text className="mb-1 font-sans-bold text-body text-ink">Need it sooner?</Text>
             <Text className="font-sans text-body text-ink">
-              A rush order can go out ahead of the schedule for {DEFAULT_SPECIAL_ORDER_SURCHARGE_PCT}
-              % more on the delivery fee — on a {formatGhsCompact(DEFAULT_DELIVERY_FEE_GHS)} fee
-              that's{" "}
-              {formatGhs((DEFAULT_DELIVERY_FEE_GHS * DEFAULT_SPECIAL_ORDER_SURCHARGE_PCT) / 100)}{" "}
-              extra. It needs 24 hours' notice.
+              Priority delivery runs on the other days. We send you a price, and you pay only if you accept it.
+              Subject to availability.
             </Text>
           </View>
         </Gutter>
@@ -54,7 +54,10 @@ export function CutoffPassedScreen() {
 
       <ActionBar>
         <View className="gap-2">
-          <Button label="Place a rush order" onPress={() => navigation.navigate("ShopSelection")} />
+          <Button
+            label="Ask for a Priority price"
+            onPress={() => navigation.navigate("PickupRequest", { scheduledDate: priorityDay.toISOString() })}
+          />
           <Button
             label="Wait for the next run"
             variant="quiet"

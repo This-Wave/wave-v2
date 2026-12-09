@@ -4,9 +4,8 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { StudentStackParamList } from "../../navigation/StudentNavigator";
 import { ActionBar, Button, Gutter, Screen, ScreenBody, TopBar } from "../../components/v6";
-import { formatGhsCompact, upcomingRunDays } from "../../lib/pricing";
-import { DEFAULT_DELIVERY_FEE_GHS, isCutoffPassedToday } from "@wave/shared";
-import { useWave } from "../../lib/wave";
+import { CUTOFF_HOUR, isStandardRunDay, upcomingRunDays } from "../../lib/pricing";
+import { runCutoff } from "@wave/shared";
 
 type Nav = NativeStackNavigationProp<StudentStackParamList>;
 
@@ -19,30 +18,33 @@ function sameDay(a: Date, b: Date): boolean {
 }
 
 /**
- * Pick the day, then the service (canvas board 8, redrawn 2026-11-04).
+ * Pick the day, then the service (canvas v8, 2026-12-09).
  *
- * Wave delivers every day now, at one price, so the old month calendar with
- * its rush days had nothing left to explain. What matters is today versus
- * tomorrow: two big choices first (Hick's law), then a row of later days.
- * After noon, today shows as closed and tomorrow is already picked.
+ * Standard runs Monday and Thursday at fixed prices and closes 6pm the
+ * evening before, so the next runs come first as big choices (Hick's law),
+ * each with its closing time. Every other day is Priority, priced by quote,
+ * in a smaller row below.
  */
 export function WaveCalendarScreen() {
   const navigation = useNavigation<Nav>();
-  const wave = useWave();
   const now = useMemo(() => new Date(), []);
-  const todayClosed = isCutoffPassedToday(now);
-
-  // Today (if still open) plus the next nine days.
-  const days = useMemo(() => upcomingRunDays(now, todayClosed ? 9 : 10), [now, todayClosed]);
-  const tomorrow = useMemo(() => {
-    const t = new Date(now);
-    t.setDate(t.getDate() + 1);
-    t.setHours(0, 0, 0, 0);
-    return t;
+  const runs = useMemo(() => upcomingRunDays(now, 3), [now]);
+  const priority = useMemo(() => {
+    const out: Date[] = [];
+    for (let i = 0; out.length < 8 && i < 21; i++) {
+      const d = new Date(now);
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() + i);
+      if (!isStandardRunDay(d)) out.push(d);
+    }
+    return out;
   }, [now]);
-  const later = days.filter((d) => !sameDay(d, now) && !sameDay(d, tomorrow)).slice(0, 8);
-
-  const [selected, setSelected] = useState<Date>(() => days[0] ?? tomorrow);
+  const [selected, setSelected] = useState<Date | null>(() => runs[0] ?? null);
+  const closes = (d: Date) => {
+    const c = runCutoff(d);
+    const rel = sameDay(c, now) ? "today" : sameDay(c, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)) ? "tomorrow" : WEEKDAY[c.getDay()];
+    return `Order by ${rel} ${CUTOFF_HOUR > 12 ? CUTOFF_HOUR - 12 : CUTOFF_HOUR}${CUTOFF_HOUR >= 12 ? "pm" : "am"}`;
+  };
 
   return (
     <Screen narrow>
@@ -54,53 +56,37 @@ export function WaveCalendarScreen() {
             When do you need it?
           </Text>
 
-          <Text className="mb-3 font-sans-bold text-body text-ink">
-            Every day · {formatGhsCompact(DEFAULT_DELIVERY_FEE_GHS)}
-          </Text>
+          <Text className="mb-3 font-sans-bold text-body text-ink">Standard · fixed price</Text>
           <View accessibilityRole="radiogroup" className="mb-8 gap-2.5">
-            {todayClosed ? (
-              <View
-                accessibilityLabel="Today, closed at noon"
-                className="rounded-card border border-hairline bg-canvas p-4"
-              >
-                <View>
-                  <Text className="font-sans-medium text-ui text-muted">Today</Text>
-                  <Text className="mt-0.5 font-sans text-body text-muted">Closed at noon</Text>
-                </View>
-              </View>
-            ) : (
+            {runs.map((d) => (
               <DayOption
-                title="Today"
-                meta={wave ? `Closes at noon · ${wave.countdown} left` : "Closes at noon"}
-                selected={sameDay(selected, now)}
-                onPress={() => setSelected(days[0]!)}
+                key={d.toISOString()}
+                title={`${WEEKDAY_FULL[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()]}`}
+                meta={closes(d)}
+                selected={!!selected && sameDay(selected, d)}
+                onPress={() => setSelected(d)}
               />
-            )}
-            <DayOption
-              title="Tomorrow"
-              meta={`${WEEKDAY_FULL[tomorrow.getDay()]} ${tomorrow.getDate()} ${MONTH[tomorrow.getMonth()]}${todayClosed ? " · order by noon" : ""}`}
-              selected={sameDay(selected, tomorrow)}
-              onPress={() => setSelected(tomorrow)}
-            />
+            ))}
           </View>
 
-          <Text className="mb-3 font-sans-bold text-body text-ink">Later</Text>
+          <Text className="mb-1 font-sans-bold text-body text-ink">Priority · we quote</Text>
+          <Text className="mb-3 font-sans text-meta text-muted">Subject to availability</Text>
           <View accessibilityRole="radiogroup" className="flex-row flex-wrap" style={{ marginHorizontal: -4 }}>
-            {later.map((d) => {
-              const isOn = sameDay(selected, d);
+            {priority.map((d) => {
+              const isOn = !!selected && sameDay(selected, d);
               return (
                 <View key={d.toISOString()} style={{ width: "25%", padding: 4 }}>
                   <Pressable
                     onPress={() => setSelected(d)}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: isOn }}
-                    accessibilityLabel={`${WEEKDAY_FULL[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()]}`}
+                    accessibilityLabel={`Priority, ${WEEKDAY_FULL[d.getDay()]} ${d.getDate()} ${MONTH[d.getMonth()]}`}
                     className={`h-16 items-center justify-center rounded-card active:opacity-80 ${
                       isOn ? "bg-ink" : "border border-hairline bg-surface"
                     }`}
                   >
                     <Text className={`font-sans text-meta ${isOn ? "text-white" : "text-muted"}`}>
-                      {WEEKDAY[d.getDay()]}
+                      {sameDay(d, now) ? "Today" : WEEKDAY[d.getDay()]}
                     </Text>
                     <Text className={`font-sans-bold text-subheading ${isOn ? "text-white" : "text-ink"}`}>
                       {d.getDate()}
@@ -116,7 +102,9 @@ export function WaveCalendarScreen() {
       <ActionBar>
         <Button
           label="Continue"
+          disabled={!selected}
           onPress={() =>
+            selected &&
             navigation.navigate("ChooseService", {
               scheduledDate: selected.toISOString(),
               isSpecialOrder: false,

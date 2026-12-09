@@ -13,73 +13,78 @@
  * runs somewhere east or west of Accra, these need a zone passed in.
  */
 
-/** Ordering closes at noon on the delivery day. */
-export const CUTOFF_HOUR = 12;
+/**
+ * Standard ordering closes at this hour (local, 24h) on the evening BEFORE a
+ * run (owner, 2026-12-09: Standard runs Monday and Thursday). Was noon on the
+ * day itself while Wave delivered every day. The live values are settings
+ * (`standard_cutoff_hour`, `standard_days_mask`); these are their defaults and
+ * what the app shows until /pricing answers.
+ */
+export const CUTOFF_HOUR = 18;
 
 /**
- * Every day of the week, as `Date#getDay` numbers (since 2026-11-04; it was
- * Sunday and Wednesday only). Kept as a list rather than deleted so a day can
- * be taken out again by editing one line.
- *
- * Typed `readonly number[]` rather than the literal tuple: callers test
- * membership with `RUN_DAYS.includes(date.getDay())`, and a literal tuple
- * makes that a type error because `getDay()` returns a plain number.
+ * Standard run days, as `Date#getDay` numbers: Monday and Thursday. Every
+ * other day is a Priority day, priced by quote.
  */
-export const RUN_DAYS: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
+export const RUN_DAYS: readonly number[] = [1, 4];
 
 const DAY_ENUM = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
 
-/** The `deliveryDay` enum value for a date, e.g. `"monday"`. */
 export function deliveryDayOf(date: Date): (typeof DAY_ENUM)[number] {
   return DAY_ENUM[date.getDay()] ?? "sunday";
 }
 
-/**
- * Has ordering for `day` already closed at `now`? True for any day before
- * today and for today from noon on. Compared on UTC calendar days because
- * the API parses `YYYY-MM-DD` as UTC midnight and Ghana is UTC+0.
- */
+/** When ordering for this run day closes: CUTOFF_HOUR on the day before (local). */
+export function runCutoff(day: Date): Date {
+  const c = new Date(day);
+  c.setHours(0, 0, 0, 0);
+  c.setDate(c.getDate() - 1);
+  c.setHours(CUTOFF_HOUR, 0, 0, 0);
+  return c;
+}
+
+/** True when a day is in the past, or ordering for it has closed (UTC, for the API). */
 export function isDayClosed(day: Date, now: Date = new Date()): boolean {
   const dayUtc = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
   const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   if (dayUtc < todayUtc) return true;
-  return dayUtc === todayUtc && now.getUTCHours() >= CUTOFF_HOUR;
+  return now.getTime() >= dayUtc - 86_400_000 + CUTOFF_HOUR * 3_600_000;
 }
 
-/** The next moment ordering closes, strictly in the future. */
+/** The cutoff of the next run still open for orders. */
 export function nextRunCutoff(now: Date = new Date()): Date {
-  for (let offset = 0; offset < 14; offset++) {
+  for (let offset = 0; offset < 21; offset++) {
     const candidate = new Date(now);
-    candidate.setDate(now.getDate() + offset);
-    candidate.setHours(CUTOFF_HOUR, 0, 0, 0);
-    if (RUN_DAYS.includes(candidate.getDay()) && candidate.getTime() > now.getTime()) {
-      return candidate;
-    }
+    candidate.setHours(0, 0, 0, 0);
+    candidate.setDate(candidate.getDate() + offset);
+    const cutoff = runCutoff(candidate);
+    if (RUN_DAYS.includes(candidate.getDay()) && cutoff.getTime() > now.getTime()) return cutoff;
   }
   return now;
 }
 
+/** Has ordering for tomorrow's run closed? False when tomorrow isn't a run day. */
 export function isCutoffPassedToday(now: Date = new Date()): boolean {
-  return RUN_DAYS.includes(now.getDay()) && now.getHours() >= CUTOFF_HOUR;
+  const tomorrow = new Date(now);
+  tomorrow.setHours(0, 0, 0, 0);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return RUN_DAYS.includes(tomorrow.getDay()) && now.getHours() >= CUTOFF_HOUR;
 }
 
-/** The next `count` delivery days whose cutoff has not passed, at midnight. */
+/** The next `count` Standard runs still open for orders, at local midnight. */
 export function upcomingRunDays(now: Date = new Date(), count = 2): Date[] {
   const results: Date[] = [];
-  for (let offset = 0; results.length < count && offset < 30; offset++) {
+  for (let offset = 0; results.length < count && offset < 60; offset++) {
     const candidate = new Date(now);
-    candidate.setDate(now.getDate() + offset);
     candidate.setHours(0, 0, 0, 0);
-    const cutoff = new Date(candidate);
-    cutoff.setHours(CUTOFF_HOUR, 0, 0, 0);
-    if (RUN_DAYS.includes(candidate.getDay()) && cutoff.getTime() > now.getTime()) {
+    candidate.setDate(candidate.getDate() + offset);
+    if (RUN_DAYS.includes(candidate.getDay()) && runCutoff(candidate).getTime() > now.getTime()) {
       results.push(candidate);
     }
   }
   return results;
 }
 
-/** Milliseconds until ordering closes for the next Wave. */
 export function msUntilCutoff(now: Date = new Date()): number {
   return nextRunCutoff(now).getTime() - now.getTime();
 }
