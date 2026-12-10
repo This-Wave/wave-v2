@@ -25,17 +25,17 @@ import {
  * All dates are constructed with `new Date(y, m, d, h)` (local), matching how
  * the calendar itself builds them.
  */
-// Standard runs Monday and Thursday since 2026-12-09, closing CUTOFF_HOUR
-// (6pm) the evening before. 2026-09-06 is a Sunday, 2026-09-07 a Monday,
-// 2026-09-10 a Thursday.
+// Standard runs Monday, Wednesday and Saturday (owner, 2026-12-09), closing
+// CUTOFF_HOUR (6pm) the evening before. 2026-09-06 is a Sunday, 2026-09-07 a
+// Monday, 2026-09-09 a Wednesday, 2026-09-12 a Saturday.
 const SUNDAY_9AM = new Date(2026, 8, 6, 9, 0, 0);
 const SUNDAY_7PM = new Date(2026, 8, 6, 19, 0, 0);
 const MONDAY_9AM = new Date(2026, 8, 7, 9, 0, 0);
 
 describe("run days", () => {
-  test("Monday and Thursday are the Standard run days", () => {
+  test("Monday, Wednesday and Saturday are the Standard run days", () => {
     const runs = [6, 7, 8, 9, 10, 11, 12].filter((d) => isStandardRunDay(new Date(2026, 8, d)));
-    expect(runs).toEqual([7, 10]);
+    expect(runs).toEqual([7, 9, 12]);
   });
 
   test("ordering for Monday is still open on Sunday morning", () => {
@@ -62,10 +62,10 @@ describe("nextRunCutoff", () => {
     expect(cutoff.getHours()).toBe(CUTOFF_HOUR);
   });
 
-  test("after Sunday's cut-off: Thursday's run, closing Wednesday evening", () => {
+  test("after Sunday's cut-off: Wednesday's run, closing Tuesday evening", () => {
     const cutoff = nextRunCutoff(SUNDAY_7PM);
-    expect(cutoff.getDay()).toBe(3);
-    expect(cutoff.getDate()).toBe(9);
+    expect(cutoff.getDay()).toBe(2);
+    expect(cutoff.getDate()).toBe(8);
     expect(cutoff.getHours()).toBe(CUTOFF_HOUR);
   });
 
@@ -77,18 +77,17 @@ describe("nextRunCutoff", () => {
 });
 
 describe("upcomingRunDays", () => {
-  test("Sunday morning: Monday then Thursday", () => {
-    const [first, second] = upcomingRunDays(SUNDAY_9AM, 2);
-    expect(first!.getDate()).toBe(7);
-    expect(second!.getDate()).toBe(10);
+  test("Sunday morning: Monday, Wednesday, Saturday", () => {
+    const days = upcomingRunDays(SUNDAY_9AM, 3).map((d) => d.getDate());
+    expect(days).toEqual([7, 9, 12]);
   });
 
-  test("once Monday's run has closed, Thursday is first", () => {
-    expect(upcomingRunDays(SUNDAY_7PM, 1)[0]!.getDate()).toBe(10);
+  test("once Monday's run has closed, Wednesday is first", () => {
+    expect(upcomingRunDays(SUNDAY_7PM, 1)[0]!.getDate()).toBe(9);
   });
 
   test("a run day itself is already closed", () => {
-    expect(upcomingRunDays(MONDAY_9AM, 1)[0]!.getDate()).toBe(10);
+    expect(upcomingRunDays(MONDAY_9AM, 1)[0]!.getDate()).toBe(9);
   });
 });
 
@@ -214,7 +213,8 @@ describe("classifyMonth", () => {
   });
 
   test("an upcoming run day is standard", () => {
-    expect(on(10).kind).toBe("standard"); // Thu
+    expect(on(9).kind).toBe("standard"); // Wed
+    expect(on(12).kind).toBe("standard"); // Sat
     expect(on(14).kind).toBe("standard"); // Mon
   });
 
@@ -223,8 +223,8 @@ describe("classifyMonth", () => {
   });
 
   test("other days are Priority days (the old rush kind), never Standard", () => {
-    expect(on(9).kind).not.toBe("standard"); // Wed
-    expect(on(12).kind).toBe("rush"); // Sat
+    expect(on(10).kind).not.toBe("standard"); // Thu
+    expect(on(11).kind).toBe("rush"); // Fri
   });
 
   test("every standard day is a real run day", () => {

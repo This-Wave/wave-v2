@@ -184,7 +184,7 @@ export default function ConfigPage() {
     { key: "size_price_swell", uno: "uno_pickup_swell", name: "Large", nick: "Biggy" },
     { key: "size_price_tide", uno: "uno_pickup_tide", name: "Extra large", nick: "Large Box" },
   ];
-  const mask = Number(draft.standard_days_mask ?? 18) || 0;
+  const mask = Number(draft.standard_days_mask ?? 74) || 0;
   const toggleDay = (d: number) =>
     setDraft((cur) => ({ ...cur, standard_days_mask: String(mask ^ (1 << d)) }));
   const input = (key: string, prefix?: string, suffix?: string) => (

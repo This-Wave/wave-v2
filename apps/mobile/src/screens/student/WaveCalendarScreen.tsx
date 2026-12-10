@@ -20,7 +20,7 @@ function sameDay(a: Date, b: Date): boolean {
 /**
  * Pick the day, then the service (canvas v8, 2026-12-09).
  *
- * Standard runs Monday and Thursday at fixed prices and closes 6pm the
+ * Standard runs Monday, Wednesday and Saturday at fixed prices and closes 6pm the
  * evening before, so the next runs come first as big choices (Hick's law),
  * each with its closing time. Every other day is Priority, priced by quote,
  * in a smaller row below.

@@ -1,3 +1,4 @@
+import { RUN_DAYS } from "@wave/shared";
 import { describe, expect, test, vi } from "vitest";
 import type { Role } from "../../../plugins/auth";
 
@@ -20,14 +21,14 @@ const CHECKPOINT = "22222222-2222-2222-2222-222222222222";
 const PRODUCT = "33333333-3333-3333-3333-333333333333";
 
 function upcomingSunday(): string {
-  // Despite the name (kept for the call sites): the next Standard run (Monday
-  // or Thursday since 2026-12-09) at least two days out, so its cut-off (6pm
+  // Despite the name (kept for the call sites): the next Standard run (RUN_DAYS,
+  // Monday, Wednesday and Saturday since 2026-12-09) at least two days out, so its cut-off (6pm
   // the evening before) has not passed whenever the suite runs.
   const d = new Date();
   d.setUTCHours(0, 0, 0, 0);
   d.setUTCDate(d.getUTCDate() + 1);
   do d.setUTCDate(d.getUTCDate() + 1);
-  while (d.getUTCDay() !== 1 && d.getUTCDay() !== 4);
+  while (!RUN_DAYS.includes(d.getUTCDay()));
   return d.toISOString().slice(0, 10);
 }
 

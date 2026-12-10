@@ -138,7 +138,7 @@ export function WelcomeScreen({ navigation }: Props) {
               </Text>
             </Rise>
             <Rise delay={80}>
-              <Text className="font-sans text-subheading text-muted">Your things from Accra, on campus every Monday and Thursday.</Text>
+              <Text className="font-sans text-subheading text-muted">Your things from Accra, on campus every Monday, Wednesday and Saturday.</Text>
             </Rise>
           </View>
           <View className="items-end">
@@ -190,7 +190,7 @@ export function WelcomeScreen({ navigation }: Props) {
             </Rise>
             <Rise delay={160}>
               <Text className="text-center font-sans text-ui text-muted" style={{ lineHeight: 24 }}>
-                Your things from Accra, on campus every Monday and Thursday.
+                Your things from Accra, on campus every Monday, Wednesday and Saturday.
               </Text>
             </Rise>
           </View>
