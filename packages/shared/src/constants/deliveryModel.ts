@@ -2,7 +2,7 @@
  * Standard and Priority delivery (owner, 2026-12-09, "Ashesi Campus Delivery:
  * Pricing and Delivery Management Requirements").
  *
- * - Standard: runs on fixed days (Monday and Thursday), fixed price by size,
+ * - Standard: runs on fixed days (Monday, Wednesday and Saturday), fixed price by size,
  *   orders grouped into one shipment per run.
  * - Priority: the other days, priced by hand. The customer accepts a quote
  *   before anything is charged or dispatched.
@@ -32,7 +32,7 @@ export const MERCHANTS = ["shein"] as const;
 export type Merchant = (typeof MERCHANTS)[number];
 
 /** `Date#getDay` numbers. */
-export const DEFAULT_STANDARD_DAYS: readonly number[] = [1, 4];
+export const DEFAULT_STANDARD_DAYS: readonly number[] = [1, 3, 6];
 /** Standard ordering closes at this hour on the day BEFORE a run. */
 export const DEFAULT_STANDARD_CUTOFF_HOUR = 18;
 export const DEFAULT_HANDLING_COST_GHS = 0;

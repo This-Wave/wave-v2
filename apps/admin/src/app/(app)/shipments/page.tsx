@@ -11,7 +11,7 @@ import { FormError } from "../../../components/ui/Field";
 import { sizeLabel } from "../../../lib/orderFormat";
 
 /**
- * Shipments (canvas v8 "Admin Shipments"). One Standard run (Monday, Thursday)
+ * Shipments (canvas v8 "Admin Shipments"). One Standard run (Monday, Wednesday, Saturday)
  * is one load from Uno HQ to campus. Uno invoices the whole load by weight, so
  * the invoice is recorded here once and split across the orders: never typed
  * per parcel and never guessed. Until it is recorded, profit shows as unknown.

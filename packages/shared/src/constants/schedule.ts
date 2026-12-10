@@ -15,7 +15,7 @@
 
 /**
  * Standard ordering closes at this hour (local, 24h) on the evening BEFORE a
- * run (owner, 2026-12-09: Standard runs Monday and Thursday). Was noon on the
+ * run (owner, 2026-12-09: Standard runs Monday, Wednesday and Saturday). Was noon on the
  * day itself while Wave delivered every day. The live values are settings
  * (`standard_cutoff_hour`, `standard_days_mask`); these are their defaults and
  * what the app shows until /pricing answers.
@@ -23,10 +23,10 @@
 export const CUTOFF_HOUR = 18;
 
 /**
- * Standard run days, as `Date#getDay` numbers: Monday and Thursday. Every
+ * Standard run days, as `Date#getDay` numbers: Monday, Wednesday and Saturday. Every
  * other day is a Priority day, priced by quote.
  */
-export const RUN_DAYS: readonly number[] = [1, 4];
+export const RUN_DAYS: readonly number[] = [1, 3, 6];
 
 const DAY_ENUM = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
 
