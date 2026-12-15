@@ -20,6 +20,16 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   SUPABASE_ANON_KEY: z.string().min(1),
 
+  // Where uploaded files live. `supabase` (default) keeps using Supabase
+  // Storage, so nothing changes until this is flipped. `local` writes to
+  // FILES_DIR (a Docker volume) and serves private files through short-lived
+  // signed URLs from /v1/files. `local` needs FILES_SIGNING_SECRET (32+ chars).
+  STORAGE_DRIVER: z.enum(["supabase", "local"]).default("supabase"),
+  FILES_DIR: z.string().default("/data/files"),
+  FILES_SIGNING_SECRET: z.string().optional(),
+  /** Base URL baked into signed file links. Falls back to APP_URL. */
+  FILES_PUBLIC_URL: z.string().url().optional(),
+
   // Paystack signs webhooks with an HMAC-SHA512 of this same secret key —
   // there is no separate webhook signing secret to configure.
   PAYSTACK_SECRET_KEY: z
@@ -106,5 +116,10 @@ export function loadEnv(): Env {
     console.error("Invalid environment configuration:", parsed.error.flatten().fieldErrors);
     throw new Error("Invalid environment configuration");
   }
-  return parsed.data;
+  const env = parsed.data;
+  if (env.STORAGE_DRIVER === "local" && (env.FILES_SIGNING_SECRET ?? "").length < 32) {
+    console.error("Invalid environment configuration: STORAGE_DRIVER=local needs FILES_SIGNING_SECRET of 32+ characters");
+    throw new Error("Invalid environment configuration");
+  }
+  return env;
 }

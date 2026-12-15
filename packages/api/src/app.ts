@@ -24,6 +24,7 @@ import { productRoutes } from "./modules/products/routes";
 import { orderRoutes } from "./modules/orders/routes";
 import { paymentRoutes } from "./modules/payments/routes";
 import { riderRoutes } from "./modules/riders/routes";
+import { fileRoutes } from "./modules/files/routes";
 import { adminRoutes } from "./modules/admin/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
 import { suggestionRoutes } from "./modules/suggestions/routes";
@@ -92,6 +93,7 @@ export function buildApp(): FastifyInstance {
   app.register(orderRoutes, { prefix: "/v1/orders" });
   app.register(paymentRoutes, { prefix: "/v1/payments" });
   app.register(riderRoutes, { prefix: "/v1/riders" });
+  app.register(fileRoutes, { prefix: "/v1" });
   app.register(adminRoutes, { prefix: "/v1/admin" });
   app.register(notificationRoutes, { prefix: "/v1/notifications" });
   app.register(suggestionRoutes, { prefix: "/v1/shop-suggestions" });
