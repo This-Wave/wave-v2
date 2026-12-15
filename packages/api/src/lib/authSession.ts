@@ -3,6 +3,14 @@ import { recordAudit } from "./audit";
 import { hashRefreshToken, newRefreshToken, signAccessToken, ACCESS_TTL_SECONDS } from "./authTokens";
 
 /**
+ * Staff get a 1 hour access token so the admin console refreshes about as often
+ * as it did under Supabase (every refresh re-renders its loaders). Revocation
+ * does not depend on this number: every request also checks the session row.
+ */
+const ADMIN_ACCESS_TTL_SECONDS = 60 * 60;
+const accessTtlFor = (role: string) => (role === "admin" ? ADMIN_ACCESS_TTL_SECONDS : ACCESS_TTL_SECONDS);
+
+/**
  * Sessions for Wave's own auth: one `auth_sessions` row per signed-in device.
  *
  * The refresh token is random and stored only as a SHA-256, so a database leak
@@ -61,9 +69,9 @@ export async function createSession(
   });
   const iat = Math.floor(Date.now() / 1000);
   return {
-    access_token: signAccessToken(secret, { sub: profile.id, sid: row.id, role: profile.role }, ACCESS_TTL_SECONDS, iat),
+    access_token: signAccessToken(secret, { sub: profile.id, sid: row.id, role: profile.role }, accessTtlFor(profile.role), iat),
     refresh_token: refresh,
-    expires_at: iat + ACCESS_TTL_SECONDS,
+    expires_at: iat + accessTtlFor(profile.role),
     session_id: row.id,
   };
 }
@@ -103,9 +111,9 @@ export async function rotateSession(
 
   const iat = Math.floor(now.getTime() / 1000);
   return {
-    access_token: signAccessToken(secret, { sub: profile.id, sid: session.id, role: profile.role }, ACCESS_TTL_SECONDS, iat),
+    access_token: signAccessToken(secret, { sub: profile.id, sid: session.id, role: profile.role }, accessTtlFor(profile.role), iat),
     refresh_token: next,
-    expires_at: iat + ACCESS_TTL_SECONDS,
+    expires_at: iat + accessTtlFor(profile.role),
     session_id: session.id,
   };
 }

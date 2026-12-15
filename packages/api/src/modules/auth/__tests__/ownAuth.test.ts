@@ -102,6 +102,18 @@ beforeEach(() => {
   sendOtpSms.mockReset().mockResolvedValue(undefined);
 });
 
+describe("GET /config", () => {
+  test("says whether own auth is on, and is reachable either way", async () => {
+    for (const [env, expected] of [[{ AUTH_JWT_SECRET: SECRET }, true], [{}, false]] as const) {
+      const db = makeDb();
+      const app = await buildTestApp((f) => ownAuthRoutes(f), { prisma: db.prisma, env: env as never });
+      const res = await app.inject({ method: "GET", url: "/config" });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ ownAuth: expected });
+    }
+  });
+});
+
 describe("feature switch", () => {
   test("every route is a 404 until AUTH_JWT_SECRET is set", async () => {
     const { post } = await setup({});
