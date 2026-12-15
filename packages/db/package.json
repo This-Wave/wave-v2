@@ -13,6 +13,7 @@
     "studio": "prisma studio",
     "seed": "tsx prisma/seed.ts",
     "seed:auth": "tsx scripts/seed-auth.ts",
+    "migrate:storage": "tsx scripts/migrate-storage.ts",
     "type-check": "tsc --noEmit"
   },
   "dependencies": {

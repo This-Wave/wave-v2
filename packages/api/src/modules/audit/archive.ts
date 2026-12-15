@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
-import { createServerSupabaseClient } from "../../lib/supabaseServer";
+import { getObjectStore } from "../../lib/storage";
 import { recordAudit, SYSTEM_ACTOR } from "../../lib/audit";
 
 export const AUDIT_ARCHIVE_BUCKET = "audit-archive";
@@ -75,28 +75,23 @@ export async function archiveAuditEvents(args: {
 
   const body = gzipSync(Buffer.from(rows.map((row) => JSON.stringify(row)).join("\n") + "\n"));
 
-  const supabase = createServerSupabaseClient(
-    fastify.config.SUPABASE_URL,
-    fastify.config.SUPABASE_SERVICE_ROLE_KEY,
-  );
+  const store = getObjectStore(fastify.config);
 
-  const uploaded = await supabase.storage
-    .from(AUDIT_ARCHIVE_BUCKET)
-    .upload(object, body, { contentType: "application/gzip", upsert: true });
+  const uploaded = await store.put(AUDIT_ARCHIVE_BUCKET, object, body, "application/gzip");
   if (uploaded.error) {
     // Nothing is deleted, so the next run simply tries again.
-    log.error({ object, error: uploaded.error.message }, "audit archive upload failed — nothing pruned");
-    throw new Error(`audit archive upload failed: ${uploaded.error.message}`);
+    log.error({ object, error: uploaded.error }, "audit archive upload failed — nothing pruned");
+    throw new Error(`audit archive upload failed: ${uploaded.error}`);
   }
 
   // Read it back before deleting anything. An upload that reported success but
   // stored nothing readable is exactly the case that would turn a prune into
   // data loss, and it is cheap to rule out.
-  const readBack = await supabase.storage.from(AUDIT_ARCHIVE_BUCKET).download(object);
-  const readBackSize = readBack.data ? (await readBack.data.arrayBuffer()).byteLength : 0;
+  const readBack = await store.read(AUDIT_ARCHIVE_BUCKET, object);
+  const readBackSize = readBack.data?.byteLength ?? 0;
   if (readBack.error || readBackSize !== body.byteLength) {
     log.error(
-      { object, expected: body.byteLength, got: readBackSize, error: readBack.error?.message },
+      { object, expected: body.byteLength, got: readBackSize, error: readBack.error },
       "audit archive read-back did not match — nothing pruned",
     );
     throw new Error("audit archive read-back failed");
