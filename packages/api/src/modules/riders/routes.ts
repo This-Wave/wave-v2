@@ -8,7 +8,7 @@ import {
   reviewVerificationSchema,
   uploadVerificationImageSchema,
 } from "@wave/shared";
-import { createServerSupabaseClient } from "../../lib/supabaseServer";
+import { getObjectStore } from "../../lib/storage";
 import {
   VERIFICATION_BUCKET,
   deleteVerificationImages,
@@ -117,12 +117,14 @@ export async function riderRoutes(fastify: FastifyInstance) {
       const path = `${request.user!.id}/${kind}-${Date.now()}.${ext}`;
       const buffer = Buffer.from(imageBase64, "base64");
 
-      const supabase = createServerSupabaseClient(fastify.config.SUPABASE_URL, fastify.config.SUPABASE_SERVICE_ROLE_KEY);
-      const { error: uploadError } = await supabase.storage
-        .from(VERIFICATION_BUCKET)
-        .upload(path, buffer, { contentType, upsert: true });
+      const { error: uploadError } = await getObjectStore(fastify.config).put(
+        VERIFICATION_BUCKET,
+        path,
+        buffer,
+        contentType,
+      );
       if (uploadError) {
-        request.log.error(uploadError, "verification image upload failed");
+        request.log.error({ error: uploadError }, "verification image upload failed");
         return reply.code(502).send({ error: "Upload failed" });
       }
 

@@ -1,5 +1,4 @@
-import { createServerSupabaseClient } from "../../lib/supabaseServer";
-import type { Env } from "../../config/env";
+import { getObjectStore, type StorageConfig } from "../../lib/storage";
 
 export const VERIFICATION_BUCKET = "verifications";
 
@@ -32,7 +31,7 @@ export type SignedVerification<T extends VerificationRow> = Omit<T, "idImagePath
  * difference between an admin seeing a missing image and seeing nothing at all.
  */
 export async function signVerificationImages<T extends VerificationRow>(
-  config: Pick<Env, "SUPABASE_URL" | "SUPABASE_SERVICE_ROLE_KEY">,
+  config: StorageConfig,
   rows: T[],
   log?: { warn: (obj: unknown, msg: string) => void },
 ): Promise<SignedVerification<T>[]> {
@@ -46,17 +45,16 @@ export async function signVerificationImages<T extends VerificationRow>(
 
   const signed = new Map<string, string>();
   if (paths.length > 0) {
-    const supabase = createServerSupabaseClient(config.SUPABASE_URL, config.SUPABASE_SERVICE_ROLE_KEY);
     // One round trip for the whole page of verifications, not two per row.
-    const { data, error } = await supabase.storage
-      .from(VERIFICATION_BUCKET)
-      .createSignedUrls(paths, VERIFICATION_SIGNED_URL_TTL_SECONDS);
+    const { urls, error } = await getObjectStore(config).signedUrls(
+      VERIFICATION_BUCKET,
+      paths,
+      VERIFICATION_SIGNED_URL_TTL_SECONDS,
+    );
     if (error) {
       log?.warn(error, "failed to sign verification images");
     } else {
-      for (const entry of data ?? []) {
-        if (entry.path && entry.signedUrl && !entry.error) signed.set(entry.path, entry.signedUrl);
-      }
+      for (const [key, url] of urls) signed.set(key, url);
     }
   }
 
@@ -106,7 +104,7 @@ export function ownsVerificationPath(path: string, riderId: string): boolean {
  * private bucket and cannot be addressed for deletion here.
  */
 export async function deleteVerificationImages(
-  config: Pick<Env, "SUPABASE_URL" | "SUPABASE_SERVICE_ROLE_KEY">,
+  config: StorageConfig,
   row: VerificationRow,
   log?: { warn: (obj: unknown, msg: string) => void },
 ): Promise<{ deleted: boolean }> {
@@ -116,11 +114,7 @@ export async function deleteVerificationImages(
   if (paths.length === 0) return { deleted: false };
 
   try {
-    const supabase = createServerSupabaseClient(
-      config.SUPABASE_URL,
-      config.SUPABASE_SERVICE_ROLE_KEY,
-    );
-    const { error } = await supabase.storage.from(VERIFICATION_BUCKET).remove(paths);
+    const { error } = await getObjectStore(config).remove(VERIFICATION_BUCKET, paths);
     if (error) {
       log?.warn(error, "failed to delete rejected verification images");
       return { deleted: false };

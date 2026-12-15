@@ -75,6 +75,8 @@ services:
       # Node sizes its heap from the host's memory, not what's free. Cap each
       # process so Wave + Postgres + crescendo fit in 1 GB.
       NODE_OPTIONS: --max-old-space-size=192
+    volumes:
+      - files:/data/files
     depends_on:
       db:
         condition: service_healthy
@@ -128,6 +130,7 @@ services:
     logging: *logging
 
 volumes:
+  files:
   caddy_data:
   caddy_config:
   pgdata:

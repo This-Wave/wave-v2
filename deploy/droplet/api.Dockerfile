@@ -49,6 +49,9 @@ COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/packages/db/dist packages/db/dist
 COPY --from=build /app/packages/db/prisma packages/db/prisma
 COPY --from=build /app/packages/api/dist packages/api/dist
+# Mount point for the `files` volume (STORAGE_DRIVER=local). Created and owned
+# by `node` here so a fresh named volume inherits writable ownership.
+RUN mkdir -p /data/files && chown node:node /data/files
 USER node
 EXPOSE 4000
 CMD ["node", "packages/api/dist/index.js"]
