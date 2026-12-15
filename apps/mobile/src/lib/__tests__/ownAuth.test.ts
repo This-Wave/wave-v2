@@ -17,14 +17,14 @@ const later = () => Math.floor(Date.now() / 1000) + 900;
 
 type Call = { path: string; auth: boolean; body: unknown };
 let calls: Call[];
-let responder: (path: string, body: any) => { status: number; json: unknown };
+let responder: (path: string, body: unknown) => { status: number; json: unknown };
 
 beforeEach(() => {
   store.clear();
   calls = [];
   __resetOwnAuthForTests();
   responder = () => ({ status: 200, json: {} });
-  vi.stubGlobal("fetch", async (url: string, init: any) => {
+  vi.stubGlobal("fetch", async (url: string, init: { body: string; headers: Record<string, string> }) => {
     const path = url.replace(/^.*\/auth/, "");
     const body = JSON.parse(init.body);
     calls.push({ path, auth: Boolean(init.headers.Authorization), body });
