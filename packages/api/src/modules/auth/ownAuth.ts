@@ -29,7 +29,7 @@ import {
 /**
  * Wave's own sign-in, the replacement for Supabase Auth.
  *
- * Everything here answers 404 until `AUTH_JWT_SECRET` is set, so deploying this
+ * Everything here (except GET /config) answers 404 until `AUTH_JWT_SECRET` is set, so deploying this
  * changes nothing on its own. Responses deliberately never say whether a phone
  * number already has an account, and a wrong, expired, used or locked code all
  * look the same to the caller (the one exception is the 429s, which are about
@@ -56,6 +56,14 @@ const DUMMY_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8.bFvz7T6oGq1m9S0xv1y8m2uQm3yC
 const CODE_INVALID = { error: "That code is invalid or has expired" };
 
 export async function ownAuthRoutes(fastify: FastifyInstance) {
+  // The one route that is always there: clients ask it which sign-in to use, so
+  // turning own auth on needs a config change on the server and no app rebuild.
+  fastify.get("/config", async () => ({ ownAuth: Boolean(fastify.config.AUTH_JWT_SECRET) }));
+  // The rest sit in their own context so the 404 guard below never covers /config.
+  await fastify.register(guardedOwnAuthRoutes);
+}
+
+async function guardedOwnAuthRoutes(fastify: FastifyInstance) {
   const secret = () => fastify.config.AUTH_JWT_SECRET;
 
   // 404 while the feature is off: indistinguishable from a route that is not there.

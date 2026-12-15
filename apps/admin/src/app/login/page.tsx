@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "../../lib/supabase";
+import { getAuthClient } from "../../lib/authClient";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -15,7 +15,8 @@ export default function LoginPage() {
     event.preventDefault();
     setLoading(true);
     setError(null);
-    const { error: signInError } = await supabase.auth.signInWithPassword({ phone, password });
+    const auth = await getAuthClient();
+    const { error: signInError } = await auth.signInWithPassword({ phone, password });
     setLoading(false);
     if (signInError) {
       setError(signInError.message);
