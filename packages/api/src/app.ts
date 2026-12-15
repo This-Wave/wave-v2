@@ -25,6 +25,7 @@ import { orderRoutes } from "./modules/orders/routes";
 import { paymentRoutes } from "./modules/payments/routes";
 import { riderRoutes } from "./modules/riders/routes";
 import { fileRoutes } from "./modules/files/routes";
+import { ownAuthRoutes } from "./modules/auth/ownAuth";
 import { adminRoutes } from "./modules/admin/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
 import { suggestionRoutes } from "./modules/suggestions/routes";
@@ -86,6 +87,7 @@ export function buildApp(): FastifyInstance {
   });
 
   app.register(authRoutes, { prefix: "/v1/auth" });
+  app.register(ownAuthRoutes, { prefix: "/v1/auth" });
   app.register(profileRoutes, { prefix: "/v1/profile" });
   app.register(universityRoutes, { prefix: "/v1" });
   app.register(shopRoutes, { prefix: "/v1/shops" });

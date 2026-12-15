@@ -202,6 +202,10 @@ model Profile {
   // email must still be able to order. Used for the "the shop you suggested is
   // now on Wave" notification, which also goes out by push and SMS.
   email             String?
+  /// bcrypt hash for phone+password sign-in. Null for OTP-only users. Copied from
+  /// Supabase `auth.users.encrypted_password` (also bcrypt) during the auth move.
+  passwordHash      String?     @map("password_hash")
+  phoneVerifiedAt   DateTime?   @map("phone_verified_at")
   studentId         String?     @map("student_id")
   role              ProfileRole
   avatarUrl         String?     @map("avatar_url")
@@ -261,6 +265,7 @@ model Profile {
   betaApplication       BetaApplication?      @relation("BetaApplications")
   betaFeedback          BetaFeedback[]        @relation("BetaFeedback")
   webPushSubscriptions  WebPushSubscription[]
+  authSessions          AuthSession[]
 
   @@map("profiles")
 }
@@ -1130,4 +1135,38 @@ model AdminMessage {
 
   @@index([createdAt])
   @@map("admin_messages")
+}
+
+/// One-time phone codes issued by our own auth (replaces Supabase OTP).
+/// Only an HMAC of the code is stored; the plaintext exists in the SMS alone.
+model AuthOtp {
+  id         String    @id @default(uuid())
+  phone      String
+  codeHash   String    @map("code_hash")
+  expiresAt  DateTime  @map("expires_at")
+  attempts   Int       @default(0)
+  consumedAt DateTime? @map("consumed_at")
+  ip         String?
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  @@index([phone, createdAt])
+  @@map("auth_otps")
+}
+
+/// A signed-in device. The access JWT carries this id as `sid`, so revoking the
+/// row ends the session immediately; the refresh token is stored hashed.
+model AuthSession {
+  id          String    @id @default(uuid())
+  profileId   String    @map("profile_id")
+  refreshHash String    @unique @map("refresh_hash")
+  userAgent   String?   @map("user_agent")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  lastSeenAt  DateTime  @default(now()) @map("last_seen_at")
+  expiresAt   DateTime  @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@map("auth_sessions")
 }

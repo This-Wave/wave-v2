@@ -8,6 +8,11 @@ export const LOGIN_RATE_LIMIT = { max: 10, timeWindow: "15 minutes" as const };
 /** Self-serve account creation — expensive (Supabase + profile row). */
 export const REGISTER_RATE_LIMIT = { max: 5, timeWindow: "1 hour" as const };
 
+/** Own-auth OTP: each request sends a paid SMS, so it is capped per IP (and per phone in the route). */
+export const OTP_REQUEST_RATE_LIMIT = { max: 10, timeWindow: "10 minutes" as const };
+export const OTP_VERIFY_RATE_LIMIT = { max: 30, timeWindow: "10 minutes" as const };
+export const REFRESH_RATE_LIMIT = { max: 60, timeWindow: "10 minutes" as const };
+
 /** Supabase SMS hook — one call per OTP send; cap abuse if hook secret leaks. */
 export const SMS_HOOK_RATE_LIMIT = { max: 30, timeWindow: "1 minute" as const };
 

@@ -20,6 +20,11 @@ const envSchema = z.object({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
   SUPABASE_ANON_KEY: z.string().min(1),
 
+  // Signs Wave's own session tokens (lib/authTokens.ts) and OTP hashes. Unset =
+  // own auth is off and /v1/auth/otp|refresh|complete answer 404, so Supabase
+  // stays the only sign-in. `openssl rand -hex 32`. Rotating it signs everyone out.
+  AUTH_JWT_SECRET: z.string().min(32).optional(),
+
   // Where uploaded files live. `supabase` (default) keeps using Supabase
   // Storage, so nothing changes until this is flipped. `local` writes to
   // FILES_DIR (a Docker volume) and serves private files through short-lived
