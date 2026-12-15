@@ -1,10 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { completeProfileSchema, updateProfileSchema } from "@wave/shared";
-import { resolveSupabaseUser } from "../../lib/authUser";
+import { resolveAuthIdentity } from "../../lib/authUser";
 import { announceSignup } from "../notifications/teamAlerts";
 
 /**
- * `resolveSupabaseUser` plus the 401 these routes answer with. The resolution
+ * `resolveAuthIdentity` plus the 401 these routes answer with. The resolution
  * itself is shared with `POST /auth/register`, which needs the same
  * profile-less token check.
  */
@@ -13,7 +13,7 @@ async function resolveAuthUser(
   authHeader: string | undefined,
   reply: { code: (status: number) => { send: (body: unknown) => unknown } },
 ) {
-  const user = await resolveSupabaseUser(fastify, authHeader);
+  const user = await resolveAuthIdentity(fastify, authHeader);
   if (!user) {
     reply.code(401).send({ error: "Invalid or expired token" });
     return null;

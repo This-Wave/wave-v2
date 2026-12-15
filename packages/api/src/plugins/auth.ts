@@ -4,6 +4,7 @@ import type { Env } from "../config/env";
 import { watchLabel } from "./watch";
 import { createServerSupabaseClient } from "../lib/supabaseServer";
 import { recordAudit } from "../lib/audit";
+import { verifyAccessToken } from "../lib/authTokens";
 import { hasPermission, isCampusRole, type Permission } from "@wave/shared";
 
 /**
@@ -63,13 +64,36 @@ export default fp(async function authPlugin(fastify: FastifyInstance) {
       }
 
       const token = authHeader.slice("Bearer ".length);
-      const { data, error } = await supabase.auth.getUser(token);
-      if (error || !data.user) {
-        return reply.code(401).send({ error: "Invalid or expired token" });
+
+      // Wave's own token first (only when AUTH_JWT_SECRET is set). It is checked
+      // locally, then against `auth_sessions` so a sign-out takes effect at once
+      // rather than when the 15-minute token runs out. Anything else falls
+      // through to Supabase, which is how both systems coexist during the move.
+      let userId: string;
+      let provider: string | null = null;
+      let supabaseSessionId: string | null = null;
+      const own = env.AUTH_JWT_SECRET ? verifyAccessToken(env.AUTH_JWT_SECRET, token) : null;
+      if (own) {
+        const session = await fastify.prisma.authSession.findUnique({
+          where: { id: own.sid },
+          select: { profileId: true, revokedAt: true, expiresAt: true },
+        });
+        if (!session || session.revokedAt || session.profileId !== own.sub || session.expiresAt.getTime() <= Date.now()) {
+          return reply.code(401).send({ error: "Invalid or expired token" });
+        }
+        userId = own.sub;
+      } else {
+        const { data, error } = await supabase.auth.getUser(token);
+        if (error || !data.user) {
+          return reply.code(401).send({ error: "Invalid or expired token" });
+        }
+        userId = data.user.id;
+        provider = (data.user.app_metadata?.provider as string | undefined) ?? null;
+        supabaseSessionId = sessionIdFromJwt(token);
       }
 
       const profile = await fastify.prisma.profile.findUnique({
-        where: { id: data.user.id },
+        where: { id: userId },
         select: {
           id: true,
           role: true,
@@ -100,7 +124,9 @@ export default fp(async function authPlugin(fastify: FastifyInstance) {
         return reply.code(403).send({ error: "Account deactivated" });
       }
 
-      const sessionId = sessionIdFromJwt(token);
+      // Only Supabase sessions are inferred here; own sessions are audited the
+      // moment they are created (lib/authSession.ts).
+      const sessionId = supabaseSessionId;
       if (sessionId && !seenSessions.has(sessionId)) {
         if (seenSessions.size >= SEEN_SESSIONS_CAP) seenSessions.clear();
         seenSessions.add(sessionId);
@@ -116,7 +142,7 @@ export default fp(async function authPlugin(fastify: FastifyInstance) {
               category: "auth",
               entityType: "session",
               entityId: sessionId,
-              metadata: { signInMethod: data.user.app_metadata?.provider ?? null },
+              metadata: { signInMethod: provider },
             },
             request,
           );

@@ -22,7 +22,8 @@ export const SIGNUP_TTL_SECONDS = 15 * 60;
 const ISSUER = "wave";
 
 export type AccessClaims = { kind: "access"; sub: string; sid: string; role: string; iat: number; exp: number };
-export type SignupClaims = { kind: "signup"; phone: string; iat: number; exp: number };
+/** `uid` is the id the new profile will get, fixed at OTP time so it never changes between steps. */
+export type SignupClaims = { kind: "signup"; phone: string; uid: string; iat: number; exp: number };
 
 const b64 = (input: Buffer | string) => Buffer.from(input).toString("base64url");
 
@@ -70,13 +71,18 @@ export function verifyAccessToken(secret: string, token: string, at = now()): Ac
   return c as unknown as AccessClaims;
 }
 
-export function signSignupToken(secret: string, phone: string, ttl = SIGNUP_TTL_SECONDS, at = now()): string {
-  return sign(secret, { kind: "signup", phone, iat: at, exp: at + ttl });
+export function signSignupToken(
+  secret: string,
+  input: { phone: string; uid: string },
+  ttl = SIGNUP_TTL_SECONDS,
+  at = now(),
+): string {
+  return sign(secret, { kind: "signup", ...input, iat: at, exp: at + ttl });
 }
 
 export function verifySignupToken(secret: string, token: string, at = now()): SignupClaims | null {
   const c = verify(secret, token, at);
-  if (!c || c.kind !== "signup" || typeof c.phone !== "string") return null;
+  if (!c || c.kind !== "signup" || typeof c.phone !== "string" || typeof c.uid !== "string") return null;
   return c as unknown as SignupClaims;
 }
 

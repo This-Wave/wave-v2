@@ -37,11 +37,11 @@ describe("access tokens", () => {
   });
 
   test("a signup token is not an access token, and the reverse", () => {
-    const signup = signSignupToken(SECRET, "+233241234567", 900, T);
+    const signup = signSignupToken(SECRET, { phone: "+233241234567", uid: "new-id" }, 900, T);
     const access = signAccessToken(SECRET, claims, 900, T);
     expect(verifyAccessToken(SECRET, signup, T + 1)).toBeNull();
     expect(verifySignupToken(SECRET, access, T + 1)).toBeNull();
-    expect(verifySignupToken(SECRET, signup, T + 1)?.phone).toBe("+233241234567");
+    expect(verifySignupToken(SECRET, signup, T + 1)).toMatchObject({ phone: "+233241234567", uid: "new-id" });
   });
 });
 
