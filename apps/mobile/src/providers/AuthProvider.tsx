@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from "react";
-import { supabase } from "../lib/supabase";
+import { auth } from "../lib/authClient";
 import { fetchMyProfile } from "../lib/profile";
 import { Platform } from "react-native";
 import { registerPushToken } from "../lib/notifications";
@@ -41,7 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const { setSession, clearSession, setHydrating } = useAuthStore.getState();
 
-    supabase.auth.getSession().then(async ({ data }) => {
+    auth.getSession().then(async ({ data }) => {
       if (data.session) {
         setSession(data.session.access_token, data.session.refresh_token);
         await syncProfile();
@@ -49,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setHydrating(false);
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: subscription } = auth.onAuthStateChange(async (event, session) => {
       if (session) {
         setSession(session.access_token, session.refresh_token);
         await syncProfile();

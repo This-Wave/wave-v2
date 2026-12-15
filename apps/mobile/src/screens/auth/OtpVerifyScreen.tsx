@@ -12,7 +12,7 @@ import {
   ScreenBody,
   TopBar,
 } from "../../components/v6";
-import { supabase } from "../../lib/supabase";
+import { auth } from "../../lib/authClient";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "OtpVerify">;
 
@@ -43,7 +43,7 @@ export function OtpVerifyScreen({ navigation, route }: Props) {
     if (loading) return;
     setLoading(true);
     setError(null);
-    const { error: verifyError } = await supabase.auth.verifyOtp({
+    const { error: verifyError } = await auth.verifyOtp({
       phone,
       token: code,
       type: "sms",
@@ -66,7 +66,7 @@ export function OtpVerifyScreen({ navigation, route }: Props) {
   async function handleResend() {
     setSecondsLeft(RESEND_SECONDS);
     setCode("");
-    await supabase.auth.signInWithOtp({ phone });
+    await auth.signInWithOtp({ phone });
   }
 
   const minutes = Math.floor(secondsLeft / 60);

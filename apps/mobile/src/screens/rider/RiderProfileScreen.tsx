@@ -110,7 +110,7 @@ export function RiderProfileScreen() {
         confirmLabel="Log out"
         onConfirm={() => {
           setConfirmLogout(false);
-          // `lib/auth.ts` is the ONLY place that may call supabase.auth.signOut()
+          // `lib/auth.ts` is the ONLY place that may call auth.signOut()
           // — it detaches the push token first.
           void signOut();
         }}

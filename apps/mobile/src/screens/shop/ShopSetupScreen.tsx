@@ -12,7 +12,7 @@ import {
 import { CheckIcon } from "../../components/icons";
 import { colors } from "../../theme/tokens";
 import { useCreateShop } from "../../lib/shopOwner";
-import { supabase } from "../../lib/supabase";
+import { auth } from "../../lib/authClient";
 
 /**
  * The shop owner's half of onboarding.
@@ -143,7 +143,7 @@ export function ShopSetupScreen() {
             loading={createShop.isPending}
             disabled={name.trim().length < 1 || !category}
           />
-          <Button label="Sign out" variant="ghost" onPress={() => void supabase.auth.signOut()} />
+          <Button label="Sign out" variant="ghost" onPress={() => void auth.signOut()} />
         </View>
       </ActionBar>
 

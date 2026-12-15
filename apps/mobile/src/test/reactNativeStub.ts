@@ -29,3 +29,10 @@ export const Linking = {
   openURL: async (_url: string): Promise<void> => undefined,
 };
 
+
+/** `lib/ownAuth.ts` listens for the app returning to the foreground. */
+export const AppState = {
+  addEventListener: (_event: string, _handler: (state: string) => void): { remove: () => void } => ({
+    remove: () => undefined,
+  }),
+};
