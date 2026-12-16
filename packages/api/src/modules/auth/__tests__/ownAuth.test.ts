@@ -299,3 +299,46 @@ describe("POST /password-login", () => {
     expect((await ctx.post("/password-login", { phone: "+233200000009", password: "password123" })).json()).toEqual(bad.json());
   });
 });
+
+describe("test account", () => {
+  const env = {
+    AUTH_JWT_SECRET: SECRET,
+    MNOTIFY_API_KEY: "key",
+    AUTH_TEST_PHONE: PHONE,
+    AUTH_TEST_CODE: "424242",
+  };
+  const signIn = async (post: Awaited<ReturnType<typeof setup>>["post"], code = "424242") => {
+    expect((await post("/otp/request", { phone: PHONE })).statusCode).toBe(204);
+    return post("/otp/verify", { phone: PHONE, code });
+  };
+
+  test("signs in with the fixed code and sends no SMS", async () => {
+    const { db, post } = await setup(env);
+    db.profiles.push({ id: "p1", phone: PHONE, role: "student", isActive: true, phoneVerifiedAt: null });
+    expect((await signIn(post)).json().status).toBe("signed_in");
+    expect(sendOtpSms).not.toHaveBeenCalled();
+  });
+
+  test("works without an SMS key, and another number still gets a random code by SMS", async () => {
+    const { post } = await setup({ ...env, MNOTIFY_API_KEY: undefined });
+    expect((await post("/otp/request", { phone: PHONE })).statusCode).toBe(204);
+    expect((await post("/otp/request", { phone: "+233200000000" })).statusCode).toBe(500);
+  });
+
+  test("is refused for staff and dispatcher accounts", async () => {
+    for (const role of ["admin", "dispatcher"]) {
+      const { db, post } = await setup(env);
+      db.profiles.push({ id: "p1", phone: PHONE, role, isActive: true, phoneVerifiedAt: null });
+      expect((await signIn(post)).statusCode).toBe(400);
+      expect(db.sessions).toHaveLength(0);
+    }
+  });
+
+  test("an account created from it is marked as a test account", async () => {
+    const { db, post } = await setup(env);
+    const { signup_token } = (await signIn(post)).json();
+    const res = await post("/complete", { fullName: "Store Reviewer", role: "student" }, signup_token);
+    expect(res.statusCode).toBe(201);
+    expect(db.profiles[0]!.isTest).toBe(true);
+  });
+});
