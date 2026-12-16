@@ -25,6 +25,21 @@ const envSchema = z.object({
   // stays the only sign-in. `openssl rand -hex 32`. Rotating it signs everyone out.
   AUTH_JWT_SECRET: z.string().min(32).optional(),
 
+  // One phone number that signs in with a fixed code and gets no SMS, for app
+  // store reviewers and testers. Both set or both unset. It only works with own
+  // auth, never for a staff or dispatcher account. Anyone who learns the pair can
+  // use that account, so keep it unimportant and unset it when not needed.
+  AUTH_TEST_PHONE: z
+    .string()
+    .regex(/^\+[1-9]\d{8,14}$/)
+    .or(z.literal("").transform(() => undefined))
+    .optional(),
+  AUTH_TEST_CODE: z
+    .string()
+    .regex(/^\d{6}$/)
+    .or(z.literal("").transform(() => undefined))
+    .optional(),
+
   // Where uploaded files live. `supabase` (default) keeps using Supabase
   // Storage, so nothing changes until this is flipped. `local` writes to
   // FILES_DIR (a Docker volume) and serves private files through short-lived
@@ -122,6 +137,10 @@ export function loadEnv(): Env {
     throw new Error("Invalid environment configuration");
   }
   const env = parsed.data;
+  if (Boolean(env.AUTH_TEST_PHONE) !== Boolean(env.AUTH_TEST_CODE)) {
+    console.error("Invalid environment configuration: set both AUTH_TEST_PHONE and AUTH_TEST_CODE, or neither");
+    throw new Error("Invalid environment configuration");
+  }
   if (env.STORAGE_DRIVER === "local" && (env.FILES_SIGNING_SECRET ?? "").length < 32) {
     console.error("Invalid environment configuration: STORAGE_DRIVER=local needs FILES_SIGNING_SECRET of 32+ characters");
     throw new Error("Invalid environment configuration");

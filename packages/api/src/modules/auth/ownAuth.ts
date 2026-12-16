@@ -35,7 +35,7 @@ import {
  * look the same to the caller (the one exception is the 429s, which are about
  * volume, not about any one account).
  *
- *   POST /otp/request     phone                      -> 204, sends an SMS
+ *   POST /otp/request     phone                      -> 204, sends an SMS (none to AUTH_TEST_PHONE)
  *   POST /otp/verify      phone, code                -> tokens, or a signup token
  *   POST /complete        signup token + profile     -> profile + tokens
  *   POST /refresh         refresh_token              -> new tokens
@@ -53,6 +53,9 @@ const completeSchema = z.intersection(completeProfileSchema, z.object({ password
 // account takes as long to refuse as a wrong password does.
 const DUMMY_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8.bFvz7T6oGq1m9S0xv1y8m2uQm3yC";
 
+// The only roles the fixed-code test number may sign in as.
+const TEST_ACCOUNT_ROLES = ["student", "rider", "shop_owner"];
+
 const CODE_INVALID = { error: "That code is invalid or has expired" };
 
 export async function ownAuthRoutes(fastify: FastifyInstance) {
@@ -65,6 +68,8 @@ export async function ownAuthRoutes(fastify: FastifyInstance) {
 
 async function guardedOwnAuthRoutes(fastify: FastifyInstance) {
   const secret = () => fastify.config.AUTH_JWT_SECRET;
+
+  const isTestPhone = (phone: string) => phone === fastify.config.AUTH_TEST_PHONE;
 
   // 404 while the feature is off: indistinguishable from a route that is not there.
   fastify.addHook("preHandler", async (request, reply) => {
@@ -91,8 +96,11 @@ async function guardedOwnAuthRoutes(fastify: FastifyInstance) {
       if (!parsed.success) return reply.code(400).send({ error: "Invalid phone number" });
       const { phone } = parsed.data;
 
+      // The test number gets no SMS; its code is the configured one. Everything
+      // after this (expiry, attempt cap, single use, request cap) is unchanged.
+      const testCode = isTestPhone(phone) ? fastify.config.AUTH_TEST_CODE : undefined;
       const apiKey = fastify.config.MNOTIFY_API_KEY;
-      if (!apiKey) {
+      if (!apiKey && !testCode) {
         request.log.error("OTP requested but MNOTIFY_API_KEY is not configured");
         return reply.code(500).send({ error: "SMS is not configured" });
       }
@@ -105,7 +113,7 @@ async function guardedOwnAuthRoutes(fastify: FastifyInstance) {
         return reply.code(429).send({ error: "Too many codes requested. Try again in a few minutes." });
       }
 
-      const code = generateOtpCode();
+      const code = testCode ?? generateOtpCode();
       const row = await fastify.prisma.authOtp.create({
         data: {
           phone,
@@ -115,8 +123,10 @@ async function guardedOwnAuthRoutes(fastify: FastifyInstance) {
         },
       });
 
+      if (testCode) return reply.code(204).send();
+
       try {
-        await sendOtpSms({ apiKey, senderId: fastify.config.MNOTIFY_SENDER_ID, phone, otp: code });
+        await sendOtpSms({ apiKey: apiKey!, senderId: fastify.config.MNOTIFY_SENDER_ID, phone, otp: code });
       } catch (err) {
         // Burn the unsent code so it cannot be guessed against, and never log
         // the raw error: its request body is the SMS, which holds the code.
@@ -178,6 +188,10 @@ async function guardedOwnAuthRoutes(fastify: FastifyInstance) {
         });
       }
       if (!profile.isActive) return reply.code(403).send({ error: "Account deactivated" });
+      if (isTestPhone(phone) && !TEST_ACCOUNT_ROLES.includes(profile.role)) {
+        request.log.warn({ profileId: profile.id }, "Refused the test code for a staff account");
+        return reply.code(400).send(CODE_INVALID);
+      }
       if (!profile.phoneVerifiedAt) {
         await fastify.prisma.profile.update({ where: { id: profile.id }, data: { phoneVerifiedAt: new Date() } });
       }
@@ -218,6 +232,7 @@ async function guardedOwnAuthRoutes(fastify: FastifyInstance) {
         riderType: role === "rider" ? riderType : null,
         passwordHash: password ? await bcrypt.hash(password, 10) : null,
         phoneVerifiedAt: new Date(),
+        isTest: isTestPhone(signup.phone),
         isVerified: role === "student", // riders and shops are verified by an admin
       },
     });
