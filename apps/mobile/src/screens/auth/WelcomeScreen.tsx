@@ -10,7 +10,7 @@ import { Illustration, Rise } from "../../components/v7/Illustration";
 import { WaveMarkIcon } from "../../components/icons";
 import { useUniversities } from "../../lib/checkpoints";
 import { useAuthStore } from "../../store/authStore";
-import { supabase } from "../../lib/supabase";
+import { auth } from "../../lib/authClient";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Welcome">;
 
@@ -107,7 +107,7 @@ export function WelcomeScreen({ navigation }: Props) {
     setSending(true);
     setPhoneError(null);
     const phone = toGhanaE164(localNumber);
-    const { error } = await supabase.auth.signInWithOtp({ phone });
+    const { error } = await auth.signInWithOtp({ phone });
     setSending(false);
     if (error) {
       setPhoneError(error.message);
@@ -208,7 +208,7 @@ export function WelcomeScreen({ navigation }: Props) {
                   accessibilityRole="button"
                   className="font-sans text-meta text-muted"
                   onPress={() =>
-                    supabase.auth
+                    auth
                       .signInWithPassword({ phone: login.phone, password: login.password })
                       .then(({ error }) => {
                         if (error) setDevError(error.message);

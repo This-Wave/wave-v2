@@ -1,9 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import rateLimit from "@fastify/rate-limit";
+import bcrypt from "bcrypt";
 import { Webhook, WebhookVerificationError } from "standardwebhooks";
 import { loginSchema, registerSchema } from "@wave/shared";
 import { createServerSupabaseClient } from "../../lib/supabaseServer";
-import { phoneMatchesSession, resolveSupabaseUser } from "../../lib/authUser";
+import { phoneMatchesSession, resolveAuthIdentity } from "../../lib/authUser";
 import { SmsSendError, sendOtpSms } from "../../lib/sms";
 import { captureSmsError } from "../../lib/sentry";
 import { watchLabel } from "../../plugins/watch";
@@ -55,7 +56,7 @@ export async function authRoutes(fastify: FastifyInstance) {
     }
     const { fullName, phone, password, role, universityId, studentId, email } = parsed.data;
 
-    const user = await resolveSupabaseUser(fastify, request.headers.authorization);
+    const user = await resolveAuthIdentity(fastify, request.headers.authorization);
     if (!user) {
       return reply.code(401).send({
         error: "Verify your phone number before setting a password",
@@ -77,11 +78,18 @@ export async function authRoutes(fastify: FastifyInstance) {
       return reply.code(409).send({ error: "Profile already exists" });
     }
 
-    const { error: passwordError } = await supabase.auth.admin.updateUserById(user.id, {
-      password,
-    });
-    if (passwordError) {
-      return reply.code(400).send({ error: passwordError.message });
+    // Under Wave's own auth there is no Supabase user to update: the password
+    // is kept as a bcrypt hash on the profile instead.
+    let passwordHash: string | null = null;
+    if (user.source === "own") {
+      passwordHash = await bcrypt.hash(password, 10);
+    } else {
+      const { error: passwordError } = await supabase.auth.admin.updateUserById(user.id, {
+        password,
+      });
+      if (passwordError) {
+        return reply.code(400).send({ error: passwordError.message });
+      }
     }
 
     try {
@@ -94,6 +102,7 @@ export async function authRoutes(fastify: FastifyInstance) {
           universityId,
           studentId,
           email,
+          ...(passwordHash ? { passwordHash, phoneVerifiedAt: new Date() } : {}),
           isVerified: role === "student", // riders/shops require admin verification
         },
       });

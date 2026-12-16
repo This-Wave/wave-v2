@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { supabase } from "../lib/supabase";
+import { getAuthClient, type AdminAuthClient } from "../lib/authClient";
 import { apiFetch } from "../lib/api";
 import { hasPermission, type Permission } from "@wave/shared";
 
@@ -78,6 +78,8 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
    * effect with an empty dep array and would otherwise close over `null`.
    */
   const applied = useRef<{ token: string | null; settled: Promise<void> } | null>(null);
+  // Which sign-in is live (Supabase or Wave's own), resolved once at start.
+  const client = useRef<AdminAuthClient | null>(null);
 
   useEffect(() => {
     function apply(token: string | null): Promise<void> {
@@ -92,24 +94,36 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       return settled;
     }
 
-    // Kept alongside onAuthStateChange rather than replaced by it: this is the
-    // one path guaranteed to settle, and `isLoading` gates the whole admin
-    // shell — if it never cleared, every page would render "Loading…" forever.
-    supabase.auth.getSession().then(async ({ data }) => {
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+
+    void getAuthClient().then(async (auth) => {
+      if (cancelled) return;
+      client.current = auth;
+
+      // Kept alongside onAuthStateChange rather than replaced by it: this is the
+      // one path guaranteed to settle, and `isLoading` gates the whole admin
+      // shell — if it never cleared, every page would render "Loading…" forever.
+      const { data } = await auth.getSession();
       await apply(data.session?.access_token ?? null);
       setIsLoading(false);
+
+      const { data: subscription } = auth.onAuthStateChange(async (_event, session) => {
+        await apply(session?.access_token ?? null);
+        setIsLoading(false);
+      });
+      unsubscribe = () => subscription.subscription.unsubscribe();
+      if (cancelled) unsubscribe();
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      await apply(session?.access_token ?? null);
-      setIsLoading(false);
-    });
-
-    return () => subscription.subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, []);
 
   async function signOut() {
-    await supabase.auth.signOut();
+    await (client.current ?? (await getAuthClient())).signOut();
     // Clear the ref too, or a later sign-in that happened to mint the same
     // token string would be treated as already applied and ignored.
     applied.current = null;

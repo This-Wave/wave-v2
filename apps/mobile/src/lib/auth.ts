@@ -1,4 +1,4 @@
-import { supabase } from "./supabase";
+import { auth } from "./authClient";
 import { unregisterPushToken } from "./notifications";
 import { disableWebPush } from "./webPush";
 import { api } from "./api";
@@ -17,5 +17,5 @@ export async function signOut(): Promise<void> {
   await disableWebPush();
   // Best-effort, for the audit log; a failure must not keep anyone signed in.
   await api.post("/auth/signed-out").catch(() => undefined);
-  await supabase.auth.signOut();
+  await auth.signOut();
 }

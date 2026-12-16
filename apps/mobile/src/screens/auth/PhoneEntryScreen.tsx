@@ -13,7 +13,7 @@ import {
   TopBar,
 } from "../../components/v6";
 import { GHANA_LOCAL_PHONE_LENGTH, toGhanaE164 } from "@wave/shared";
-import { supabase } from "../../lib/supabase";
+import { auth } from "../../lib/authClient";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "PhoneEntry">;
 
@@ -42,7 +42,7 @@ export function PhoneEntryScreen({ navigation }: Props) {
   async function handleSendOtp() {
     setLoading(true);
     setError(null);
-    const { error: otpError } = await supabase.auth.signInWithOtp({ phone: fullPhone });
+    const { error: otpError } = await auth.signInWithOtp({ phone: fullPhone });
     setLoading(false);
     if (otpError) {
       setError(otpError.message);
