@@ -185,6 +185,7 @@ model University {
   shops           Shop[]
   orders          Order[]
   shipments       Shipment[]
+  unoPayments     UnoPayment[]
   shopSuggestions ShopSuggestion[]
   featureFlags    FeatureFlag[]
   serviceSwitches ServiceSwitch[]
@@ -644,11 +645,62 @@ model Shipment {
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
 
-  university University @relation(fields: [universityId], references: [id])
-  orders     Order[]
+  university  University             @relation(fields: [universityId], references: [id])
+  orders      Order[]
+  unoPayments UnoPaymentAllocation[]
 
   @@index([universityId, runDate])
   @@map("shipments")
+}
+
+enum UnoPaymentMethod {
+  momo
+  bank
+  cash
+}
+
+/// Money paid to Uno against its shipment invoices. A payment is never edited
+/// or deleted: a mistake is voided with a reason and entered again, so the
+/// statement and the audit trail always agree. What is still owed on a shipment
+/// is its `invoiceAmount` minus its live allocations; nothing here is stored as
+/// a running balance.
+model UnoPayment {
+  id           String           @id @default(uuid())
+  universityId String           @map("university_id")
+  /// Printed on the receipt as RC-0001. A plain counter, so numbers are never reused.
+  receiptNo    Int              @unique @default(autoincrement()) @map("receipt_no")
+  amount       Decimal          @db.Decimal(10, 2)
+  paidOn       DateTime         @map("paid_on") @db.Date
+  method       UnoPaymentMethod
+  reference    String?
+  note         String?
+  recordedById String           @map("recorded_by_id")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  voidedAt     DateTime?        @map("voided_at")
+  voidedById   String?          @map("voided_by_id")
+  voidReason   String?          @map("void_reason")
+
+  university  University             @relation(fields: [universityId], references: [id])
+  allocations UnoPaymentAllocation[]
+
+  @@index([universityId, paidOn])
+  @@map("uno_payments")
+}
+
+/// How much of one payment went to one shipment. The allocations of a live
+/// payment add up to its amount, which the API checks in the same transaction.
+model UnoPaymentAllocation {
+  id         String  @id @default(uuid())
+  paymentId  String  @map("payment_id")
+  shipmentId String  @map("shipment_id")
+  amount     Decimal @db.Decimal(10, 2)
+
+  payment  UnoPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  shipment Shipment   @relation(fields: [shipmentId], references: [id])
+
+  @@unique([paymentId, shipmentId])
+  @@index([shipmentId])
+  @@map("uno_payment_allocations")
 }
 
 model OrderStatusHistory {
