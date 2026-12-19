@@ -60,6 +60,13 @@ www.{$SITE_HOST} {
 	redir https://{$ADMIN_HOST}{uri} permanent
 }
 
+# Crescendo, co-hosted: its container (crescendo-app) joins wave_default from
+# /opt/wave/crescendo. Keep this block, or a Wave deploy takes Crescendo down.
+crescendo.138-197-7-241.sslip.io {
+	encode zstd gzip
+	reverse_proxy crescendo-app:3000
+}
+
 # Example second app:
 # {$OTHER_HOST} {
 # 	reverse_proxy other:8080
